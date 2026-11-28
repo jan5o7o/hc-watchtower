@@ -135,46 +135,31 @@ function close() {
   button.setAttribute('aria-expanded', 'false');
 }
 
-// The Omarchy shelf is hidden, and revealed by tapping the word “theme” three
-// times — the same easter egg the app has, and the same rule: `lib/easterEgg.ts`
-// keeps a *sliding* window of 1500 ms, so three taps one second apart fire and two
-// taps plus a pause do not. A reset timer was the bug here: 900 ms is slower than
-// a person taps, so the gesture silently never fired.
-const EGG_TAPS = 3;
-const EGG_WINDOW_MS = 1500;
-let taps = [];
-
-function revealShelf() {
-  hiddenEl.hidden = false;
-  shelfHint.textContent = `${hidden.length} palettes — Omarchy's own`;
-  open();
-}
-
-function registerTap() {
-  const now = Date.now();
-  taps = [...taps.filter((at) => now - at < EGG_WINDOW_MS), now];
-  if (taps.length >= EGG_TAPS) {
-    taps = [];
-    revealShelf();
-  }
-}
-
-// The first tap still opens the picker — the egg lives *inside* it, so nobody has
-// to know it exists to use themes.
-button.addEventListener('click', () => {
-  if (picker.hidden) open();
-  registerTap();
-});
-
-// …and the shelf has a door with a handle: the “omarchy” heading is a button, so a
-// person who never guesses the gesture can still get there, and so can a keyboard.
+// The Omarchy shelf is a disclosure, not an easter egg: this is a website, and a
+// theme list that needs three taps on a label to appear is a theme list most people
+// never see. The `omarchy` row is a button that opens and closes it, collapsed by
+// default so the panel does not become forty-three rows at once. (The app keeps its
+// three-tap gesture; `lib/easterEgg.ts` owns that rule, and this is not it.)
 const shelfHead = document.getElementById('shelf-head');
+
+function setShelf(openShelf) {
+  hiddenEl.hidden = !openShelf;
+  shelfHead.setAttribute('aria-expanded', String(openShelf));
+  shelfHint.textContent = openShelf ? `${hidden.length} palettes` : `show ${hidden.length}`;
+}
+
 if (shelfHead) {
+  shelfHead.setAttribute('aria-expanded', String(!hiddenEl.hidden));
   shelfHead.addEventListener('click', (event) => {
     event.stopPropagation();
-    revealShelf();
+    setShelf(hiddenEl.hidden);
   });
 }
+setShelf(false);
+
+button.addEventListener('click', () => {
+  if (picker.hidden) open();
+});
 
 document.addEventListener('click', (event) => {
   if (picker.hidden) return;

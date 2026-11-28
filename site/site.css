@@ -296,6 +296,10 @@ pre .warn { color: var(--color-warning); }
   display: flex; align-items: center; justify-content: space-between;
 }
 .picker .divider:hover { color: var(--color-foreground); }
+.picker .divider .label { display: inline-flex; align-items: center; gap: 5px; }
+.picker .divider .chev { transition: transform 120ms ease; }
+.picker .divider[aria-expanded='true'] .chev { transform: rotate(90deg); }
+.picker .divider .hint { text-transform: none; letter-spacing: 0; font-size: 10px; }
 .picker .divider:hover .hint { text-decoration: underline; text-underline-offset: 2px; }
 .picker .hint { font-family: var(--font-sans); font-size: 11px; text-transform: none; letter-spacing: 0; }
 .picker .eggshelf { max-height: 232px; overflow-y: auto; }
