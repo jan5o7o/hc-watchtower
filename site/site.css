@@ -302,7 +302,11 @@ pre .warn { color: var(--color-warning); }
 .picker .divider .hint { text-transform: none; letter-spacing: 0; font-size: 10px; }
 .picker .divider:hover .hint { text-decoration: underline; text-underline-offset: 2px; }
 .picker .hint { font-family: var(--font-sans); font-size: 11px; text-transform: none; letter-spacing: 0; }
-.picker .eggshelf { max-height: 232px; overflow-y: auto; }
+/* Two columns per section, so a section is a list rather than a scrollbar. A very
+   short window still gets a cap and a scroll, rather than a panel taller than the
+   screen. */
+.picker #panel-curated,
+.picker #panel-omarchy { max-height: min(58vh, 420px); overflow-y: auto; }
 
 /* ── footer ────────────────────────────────────────────────────────────────── */
 footer {
