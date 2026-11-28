@@ -132,10 +132,28 @@ curatedEl.append(
 for (const theme of curated) {
   (theme.mode === 'light' ? lightCol : darkCol).append(row(theme));
 }
-// The shelf is two columns too, split by mode the same way — twenty-three rows in
-// one column is a scrollbar, twelve and eleven is a list you can read.
-for (const theme of hidden) {
-  (theme.mode === 'light' ? omLightCol : omDarkCol).append(row(theme));
+// The shelf is two columns too, but not by mode: five light against eighteen dark
+// leaves one column half empty. So the dark group splits — the first half fills the
+// dark column, the rest goes under the five light ones after a hairline, which is
+// what says the rows below it are not light. Balanced on the number of rows rather
+// than guessed: 12 rows in each column, the hairline counted as one.
+if (omLightCol && omDarkCol) {
+  const light = hidden.filter((t) => t.mode === 'light');
+  const dark = hidden.filter((t) => t.mode !== 'light');
+  const half = Math.ceil((light.length + dark.length + 1) / 2);
+  const inDarkColumn = Math.min(dark.length, half);
+
+  for (const theme of light) omLightCol.append(row(theme));
+  for (const theme of dark.slice(0, inDarkColumn)) omDarkCol.append(row(theme));
+
+  const rest = dark.slice(inDarkColumn);
+  if (rest.length) {
+    const rule = document.createElement('div');
+    rule.className = 'colrule';
+    rule.setAttribute('aria-hidden', 'true');
+    omLightCol.append(rule);
+    for (const theme of rest) omLightCol.append(row(theme));
+  }
 }
 
 // The app's beacon, on a page's own trigger: the wordmark's light, replayed each
@@ -162,6 +180,74 @@ function flashLight() {
     el.classList.add(cls);
   }
 }
+
+// Text size: the app's own scale (`apps/watchtower/src/lib/themes.ts`), 90%–160%
+// in 5% steps, written as the root font size. Both pages are rem-based, so one
+// property scales the type; 100% removes the inline style rather than writing
+// 16px back, which is what the app does too.
+const FONT_SCALE_KEY = 'watchtower-font-scale';
+const FONT_SCALE_STEPS = [0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6];
+
+function readFontScale() {
+  try {
+    const raw = Number(localStorage.getItem(FONT_SCALE_KEY));
+    if (Number.isFinite(raw) && raw >= 0.8 && raw <= 1.6) return raw;
+  } catch {
+    /* storage unavailable: 100% is the right answer */
+  }
+  return 1;
+}
+
+function mountFontScale() {
+  const panel = document.getElementById('picker');
+  if (!panel) return;
+  const row = document.createElement('div');
+  row.className = 'fontsize';
+  row.innerHTML = `
+    <span class="label">text size</span>
+    <span class="stepper">
+      <button type="button" data-step="-1" aria-label="smaller text">A−</button>
+      <output class="value" title="reset to 100%">100%</output>
+      <button type="button" data-step="1" aria-label="larger text">A+</button>
+    </span>`;
+  panel.querySelector('.head')?.after(row);
+
+  const value = row.querySelector('.value');
+  const [down, up] = row.querySelectorAll('button');
+  const first = FONT_SCALE_STEPS[0];
+  const last = FONT_SCALE_STEPS[FONT_SCALE_STEPS.length - 1];
+  let scale = readFontScale();
+
+  const apply = (next, save) => {
+    scale = next;
+    const root = document.documentElement;
+    if (Math.abs(scale - 1) < 0.001) root.style.removeProperty('font-size');
+    else root.style.fontSize = `${(16 * scale).toFixed(2)}px`;
+    value.textContent = `${Math.round(scale * 100)}%`;
+    value.setAttribute('aria-live', 'polite');
+    down.disabled = scale <= first + 1e-9;
+    up.disabled = scale >= last - 1e-9;
+    if (!save) return;
+    try {
+      localStorage.setItem(FONT_SCALE_KEY, String(scale));
+    } catch {
+      /* storage unavailable: the size still applies for this session */
+    }
+  };
+
+  const step = (dir) => {
+    const at = FONT_SCALE_STEPS.findIndex((s) => Math.abs(s - scale) < 0.001);
+    const from = at === -1 ? FONT_SCALE_STEPS.indexOf(1) : at;
+    apply(FONT_SCALE_STEPS[Math.min(Math.max(from + dir, 0), FONT_SCALE_STEPS.length - 1)], true);
+  };
+
+  down.addEventListener('click', () => step(-1));
+  up.addEventListener('click', () => step(1));
+  value.addEventListener('click', () => apply(1, true));
+  apply(scale, false);
+}
+
+mountFontScale();
 
 function open() {
   picker.hidden = false;
