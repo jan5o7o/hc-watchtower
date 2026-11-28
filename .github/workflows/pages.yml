@@ -32,6 +32,20 @@ jobs:
           bun-version: '1.4.5'
       - name: the palettes are generated, and must be current
         run: bun run site:check
+
+      # GitHub Pages serves every file with `cache-control: max-age=600`, and the
+      # page is four files. A deploy that lands after a visitor's cache did pairs
+      # NEW HTML with an OLD app.js — which is how "the omarchy picker does nothing"
+      # happens on a site whose picker works: the markup had changed, the script in
+      # the browser had not. One query string, derived from the commit, keeps the
+      # three assets in step with the document that names them.
+      - name: version the assets with this commit
+        run: |
+          v="${GITHUB_SHA::8}"
+          sed -i -E "s#(\./(site\.css|themes\.css|app\.js))\"#\1?v=${v}\"#g" site/index.html
+          sed -i -E "s#'\./themes\.json'#'./themes.json?v=${v}'#g" site/app.js
+          echo "assets versioned ?v=${v}"
+          grep -n '?v=' site/index.html site/app.js || { echo 'no asset was versioned'; exit 1; }
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
