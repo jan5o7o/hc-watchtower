@@ -103,6 +103,10 @@ code, pre, kbd, .mono {
 
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
+/* A product name keeps its hyphen. `herdr-core` is a break opportunity to a line
+   breaker, and at 46 px the h1 took it — the name split as "herdr-" / "core". */
+.nb { white-space: nowrap; }
+
 /* ── header: the app's bar, one line, hairline under ───────────────────────── */
 header.bar {
   position: sticky; top: 0; z-index: 20;
