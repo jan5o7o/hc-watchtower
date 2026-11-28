@@ -94,16 +94,27 @@
       </div>
 
       <figure class="shot">
-        <img
-          src="./assets/board.png"
-          width="1280"
-          height="860"
-          alt="The board: a Demo project with three cards — one proposed in the backlog, one running in doing with a live run pill, and one queued behind it showing `queued 1/1`."
-        />
+        <div class="pair">
+          <img
+            class="desktop"
+            src="./assets/board.png"
+            width="1280"
+            height="860"
+            alt="The board: a Demo project with three cards — one proposed in the backlog, one running in doing with a live run pill, and one queued behind it showing `queued 1/1`."
+          />
+          <img
+            class="phone"
+            src="./assets/board-phone.png"
+            width="780"
+            height="1688"
+            alt="The same board at 390 px wide: the project header, the custodian box, the tab row, then the lanes scrolling sideways — one card in the backlog marked `echo proposed`, two ready in the second lane, each naming machine-a and offering `start`."
+          />
+        </div>
         <figcaption>
           The demo's own board, not a mockup: three cards, one running on <code>machine-a</code>, one
           queued behind it in the same checkout. Captured from
-          <code>./demo/demo.sh up</code>.
+          <code>./demo/demo.sh up</code> — and on the right, the same board at 390 px, which is one
+          file and no separate mobile app.
         </figcaption>
       </figure>
 
