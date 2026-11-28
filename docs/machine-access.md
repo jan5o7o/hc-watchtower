@@ -65,8 +65,7 @@ terminal and no reading — the honest sentence the app shows.
 
 ## Three reasons, never collapsed
 
-The app's usual rule, applied here. A failed read can mean three different things,
-and each has a different fix:
+A failed read can mean three different things, and each has a different fix:
 
 | what you see | what it means | fix |
 |---|---|---|

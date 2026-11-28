@@ -262,9 +262,6 @@ free choice even though the words are. Those two are covered in
 
 ## What is deliberately not configurable
 
-Each of these is a decision, so it is written here rather than left looking like
-an omission.
-
 - **The terminal name of a session** — `wt-<rowid>-<tag>`, assigned. A name
   computed from a title is unique in no sense that matters, and `hc run` answers a
   taken name with `name_taken`. The phrase a person typed is the row's `title`

@@ -351,7 +351,7 @@ not verified until it has been looked at: the checked-in CDP probe
 `tools/cdp-chrome.mjs` against a real Chrome) measures geometry and DOM state, and
 `tools/audit-ui.js` reports every distinct computed variant of each element kind.
 A typecheck and a build say nothing about layout, which is why the geometry probe
-is checked in: `apps/watchtower/tools/cdp-probe.mjs`.
+is checked in.
 
 ## What is deliberately not here
 

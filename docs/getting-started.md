@@ -233,7 +233,7 @@ lens, and the port. Every `✗` carries the command that fixes it.
 It reads the registry and never opens a database, so it is safe to run against a
 live host. On this page — one host — the registry section is expected to say
 `no registry … the gateway will derive this host and nothing else`, and the ssh
-section is expected to say the host needs no ssh. Both are correct here.
+section is expected to say the host needs no ssh.
 
 ## 6. Log in, or find that you do not have to
 
@@ -264,7 +264,6 @@ pi auth check --provider <provider>   # ready / not_ready / invalid, exit 0/1/2
 
 A session started on a machine with no provider credential runs `pi` and sits at
 its own prompt; the transcript stays empty and nothing in the app can explain it.
-That is the check this step exists to make.
 
 ## 8. The first session
 
