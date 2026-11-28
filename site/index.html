@@ -44,38 +44,37 @@
             </svg>
           </a>
         </div>
+        <div class="picker" id="picker" hidden role="dialog" aria-label="theme">
+          <div class="head"><span>theme</span><span id="picker-mode">default</span></div>
+
+          <!-- Two sections, one open at a time: the app's own palettes (with the twenty
+               curated schemes) and Omarchy's shelf of twenty-three. An accordion, because
+               forty-three rows in a 320 px panel is a scroll, not a choice. -->
+          <button class="divider" id="curated-head" type="button" aria-expanded="true" aria-controls="panel-curated">
+            <span class="label"><svg class="chev" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>themes</span>
+            <span class="hint" id="curated-hint">20</span>
+          </button>
+          <div id="panel-curated">
+            <div class="modes" id="picker-modes"></div>
+            <div class="grid">
+              <div class="col" id="picker-dark"><span class="colhead">dark</span></div>
+              <div class="col" id="picker-light"><span class="colhead">light</span></div>
+            </div>
+          </div>
+
+          <button class="divider" id="shelf-head" type="button" aria-expanded="false" aria-controls="panel-omarchy" title="Omarchy's own palettes">
+            <span class="label"><svg class="chev" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>omarchy</span>
+            <span class="hint" id="shelf-hint">23</span>
+          </button>
+          <div id="panel-omarchy" hidden>
+            <div class="grid">
+              <div class="col" id="omarchy-dark"><span class="colhead">dark</span></div>
+              <div class="col" id="omarchy-light"><span class="colhead">light</span></div>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
-
-    <div class="picker" id="picker" hidden role="dialog" aria-label="theme">
-      <div class="head"><span>theme</span><span id="picker-mode">default</span></div>
-
-      <!-- Two sections, one open at a time: the app's own palettes (with the twenty
-           curated schemes) and Omarchy's shelf of twenty-three. An accordion, because
-           forty-three rows in a 320 px panel is a scroll, not a choice. -->
-      <button class="divider" id="curated-head" type="button" aria-expanded="true" aria-controls="panel-curated">
-        <span class="label"><svg class="chev" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>themes</span>
-        <span class="hint" id="curated-hint">20</span>
-      </button>
-      <div id="panel-curated">
-        <div class="modes" id="picker-modes"></div>
-        <div class="grid">
-          <div class="col" id="picker-dark"><span class="colhead">dark</span></div>
-          <div class="col" id="picker-light"><span class="colhead">light</span></div>
-        </div>
-      </div>
-
-      <button class="divider" id="shelf-head" type="button" aria-expanded="false" aria-controls="panel-omarchy" title="Omarchy's own palettes">
-        <span class="label"><svg class="chev" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>omarchy</span>
-        <span class="hint" id="shelf-hint">23</span>
-      </button>
-      <div id="panel-omarchy" hidden>
-        <div class="grid">
-          <div class="col" id="omarchy-dark"><span class="colhead">dark</span></div>
-          <div class="col" id="omarchy-light"><span class="colhead">light</span></div>
-        </div>
-      </div>
-    </div>
 
     <main class="wrap">
       <div class="hero">
@@ -106,6 +105,24 @@
           </figcaption>
         </figure>
       </div>
+
+      <section class="story">
+        <h2>the situation</h2>
+        <p>
+          One profile and one ssh hop per machine: that was <a href="https://herdr.dev/tui">herdr</a>.
+          One core that dials all of them and owns the terminals: that is
+          <a href="https://herdr.dev/core/">herdr-core</a>. The agent in those terminals is
+          <a href="https://pi.dev">pi</a>, unchanged.
+        </p>
+        <p>
+          What you built with it does not sit on one machine. The web app on the box, the iOS app on the
+          Mac, a half-finished branch on the mini.
+        </p>
+        <p>
+          So you are on the phone, at 11pm, staring at a list of machines, thinking:
+        </p>
+        <p class="question">which one has the run?</p>
+      </section>
 
       <figure class="shot">
         <img

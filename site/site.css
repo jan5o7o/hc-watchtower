@@ -92,8 +92,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-a { color: inherit; text-decoration: none; }
-a:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Links are underlined where they sit in a sentence, because a link that looks
+   like the text around it is not a link to everyone reading it. Controls are not
+   prose: the CTAs, the icon buttons, the wordmark and the card titles carry their
+   own affordance, so they opt out below. The rule is drawn in the palette rather
+   than the browser's default blue, and goes to full strength on hover. */
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+}
+a:hover { text-decoration-color: currentColor; }
+.cta a, .icon-btn, .brand, .card h4 a { text-decoration: none; }
+.cta a:hover, .card h4 a:hover { text-decoration: none; }
 
 /* A scheme may name its own mono face (the Omarchy shelf does); this is the only
    place the site reads it, so a palette change cannot half-apply. */
@@ -117,6 +130,10 @@ header.bar {
 .bar-inner {
   display: flex; align-items: center; gap: 12px;
   height: 48px;
+  /* The theme panel is anchored to this row, not to the page: the header is
+     sticky, so the panel travels with it instead of opening at the top of the
+     document, which is where it used to land once you had scrolled. */
+  position: relative;
 }
 /* The wordmark: the tower, the word, and the light that reverses the word.
 
@@ -324,6 +341,23 @@ section > p.kicker {
   color: color-mix(in oklab, var(--color-foreground) 78%, var(--color-background));
 }
 
+/* The scene between the claim and the board: who you are, what you have, and the
+   question you ask at 11pm. The hero states the problem structurally; this states
+   it as an evening. It is the only second-person prose on the page, so it is set
+   apart: a narrower measure and more leading than the hero's lede, and the
+   question in the mono face, because the reader's inner voice in this product is
+   a terminal line. */
+.story p {
+  margin: 0 0 14px; max-width: 58ch;
+  font-size: 17px; line-height: 1.65;
+  color: color-mix(in oklab, var(--color-foreground) 82%, var(--color-background));
+}
+.story p:last-of-type { margin-bottom: 0; }
+.story .question {
+  margin-top: 22px; font-family: var(--font-mono); font-size: 15px; line-height: 1.4;
+  color: var(--color-foreground);
+}
+
 /* ── board mock: the app's lanes, cards and pills ───────────────────────────── */
 .board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 900px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -383,7 +417,7 @@ pre .warn { color: var(--color-warning); }
 
 /* ── the theme picker: the app's panel, in miniature ───────────────────────── */
 .picker {
-  position: absolute; right: 24px; top: 52px; z-index: 30;
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30;
   width: 320px; padding: 12px;
   background: var(--color-popover); border: 1px solid var(--color-border);
   border-radius: 0.75rem; box-shadow: 0 16px 48px rgb(0 0 0 / 0.45);
