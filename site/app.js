@@ -98,6 +98,7 @@ function row(theme) {
   el.querySelector('.swatch').style.background = swatch(theme);
   el.addEventListener('click', () => {
     apply(theme.id);
+    flashLight();
     close();
   });
   return el;
@@ -114,6 +115,7 @@ function modeRow(id, label, gradient) {
   el.querySelector('.swatch').style.background = gradient;
   el.addEventListener('click', () => {
     apply(id);
+    flashLight();
     close();
   });
   return el;
@@ -134,6 +136,22 @@ for (const theme of curated) {
 // one column is a scrollbar, twelve and eleven is a list you can read.
 for (const theme of hidden) {
   (theme.mode === 'light' ? omLightCol : omDarkCol).append(row(theme));
+}
+
+// The app's beacon, on a page's own trigger: the wordmark's light, replayed each
+// time a theme is chosen (`site.css` carries the shape, ported from the app).
+//
+// A finished CSS animation restarts only when the element is new or the class is
+// dropped and re-added — and re-adding it in the same frame is not a change the
+// browser sees. Reading `offsetWidth` between the two forces the style flush that
+// makes the second `add` a real start. `prefers-reduced-motion` is handled in CSS
+// (the light stays off), so there is no branch for it here.
+const brandShine = document.querySelector('.brand-shine');
+function flashLight() {
+  if (!brandShine) return;
+  brandShine.classList.remove('brand-shine-run');
+  void brandShine.offsetWidth;
+  brandShine.classList.add('brand-shine-run');
 }
 
 function open() {
