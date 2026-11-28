@@ -242,8 +242,29 @@ button, .btn {
 .shot { margin: 40px 0 0; }
 .shot img {
   display: block; width: 100%; height: auto;
-  border: 1px solid var(--color-border); border-radius: 0.75rem;
+  border: 1px solid var(--color-border);
   background: var(--color-card);
+}
+/* The pair: the full board, and the same board on a phone. Side by side from
+   `lg` up — the phone is a fixed 232 px so it reads as a device and does not
+   grow with the column — and stacked below that, where 232 px is most of the
+   width and two columns would squeeze both.
+
+   The 26 px radius on the phone is the only device-shaped thing here: no notch,
+   no drop shadow, no status bar. The screenshot is the real 390 px render, so
+   the frame only has to say "this one is narrow" without pretending to be
+   hardware. */
+.shot .pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 16px;
+  align-items: start;
+}
+.shot .pair .desktop { border-radius: 0.75rem; }
+.shot .pair .phone { border-radius: 26px; }
+@media (max-width: 820px) {
+  .shot .pair { grid-template-columns: minmax(0, 1fr); }
+  .shot .pair .phone { width: 232px; }
 }
 .shot figcaption {
   margin-top: 10px; font-size: 12.5px;
