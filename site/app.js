@@ -146,12 +146,21 @@ for (const theme of hidden) {
 // browser sees. Reading `offsetWidth` between the two forces the style flush that
 // makes the second `add` a real start. `prefers-reduced-motion` is handled in CSS
 // (the light stays off), so there is no branch for it here.
-const brandShine = document.querySelector('.brand-shine');
+const flashes = [
+  [document.querySelector('.brand-shine'), 'brand-shine-run'],
+  [document.querySelector('.beam'), 'beam-run'],
+];
 function flashLight() {
-  if (!brandShine) return;
-  brandShine.classList.remove('brand-shine-run');
-  void brandShine.offsetWidth;
-  brandShine.classList.add('brand-shine-run');
+  // The logo's beacon and the hero's are one gesture at two scales, so a new
+  // scheme lights both. Each element carries its own run class: they share the
+  // keyframes, not the hook. A finished animation restarts only on a remount or a
+  // real class change, hence the forced reflow between the two calls.
+  for (const [el, cls] of flashes) {
+    if (!el) continue;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
 }
 
 function open() {
