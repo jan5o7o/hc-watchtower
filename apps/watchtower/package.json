@@ -13,6 +13,7 @@
     "test:place": "bun --preload ./tests/preload.ts src/lib/place.check.ts",
     "test:inuse": "bun test src/lib/machinesInUse.test.ts",
     "test:board": "bun test server/board.test.ts src/lib/board.test.ts",
+    "test:smoke": "bun test --preload ./tests/preload.ts tests/gatewaySmoke.test.ts",
     "test:board-live": "bun test --preload ./tests/preload.ts tests/boardLive.test.ts",
     "test:queue": "bun test server/queue.test.ts src/lib/board.test.ts",
     "test:audit": "bun test server/piAudit.test.ts",
