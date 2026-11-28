@@ -1,10 +1,10 @@
 # hc-watchtower
 
 **A watchtower for your projects — `pi` builds them on whichever machines
-`herdr-core` dials.** A project outgrows one machine: the web app on a Linux box, the
-iOS app on a Mac. Git knows the code in both places, and nothing knows what is running
-where. Watchtower does — one board, one card per piece of work, and a real terminal
-behind each card, on whichever machine can take it.
+`herdr-core` dials.** A project has outgrown the machine it started on: the web app lives
+on a Linux box, the iOS app needs a Mac. Git knows the code in both places, and nothing
+knows what is running where. Watchtower does: one board, one card per piece of work, and
+a real terminal behind each card, on whichever machine can take it.
 
 Fleet: [`herdr-core`](https://herdr.dev/core/) — the core, whose CLI is `hc`.
 Agents: [`pi`](https://pi.dev). Those two on a machine are the whole prerequisite;
