@@ -14,7 +14,6 @@
 //   * the Omarchy shelf is **hidden**, and revealed by tapping the word “theme”
 //     three times. Twenty-three palettes is a shelf, not a menu.
 const STORAGE_KEY = 'watchtower-theme-vars';
-const SHELF_TAPS = 3;
 
 const root = document.documentElement;
 const button = document.getElementById('theme-btn');
@@ -136,25 +135,30 @@ function close() {
   button.setAttribute('aria-expanded', 'false');
 }
 
-// Three taps on the label opens the Omarchy shelf. The first tap still opens the
-// picker — the egg is *inside* it, so nobody has to know it exists to use themes.
-let taps = 0;
-let tapTimer;
-button.addEventListener('click', (event) => {
+// The Omarchy shelf is a disclosure, not an easter egg: this is a website, and a
+// theme list that needs three taps on a label to appear is a theme list most people
+// never see. The `omarchy` row is a button that opens and closes it, collapsed by
+// default so the panel does not become forty-three rows at once. (The app keeps its
+// three-tap gesture; `lib/easterEgg.ts` owns that rule, and this is not it.)
+const shelfHead = document.getElementById('shelf-head');
+
+function setShelf(openShelf) {
+  hiddenEl.hidden = !openShelf;
+  shelfHead.setAttribute('aria-expanded', String(openShelf));
+  shelfHint.textContent = openShelf ? `${hidden.length} palettes` : `show ${hidden.length}`;
+}
+
+if (shelfHead) {
+  shelfHead.setAttribute('aria-expanded', String(!hiddenEl.hidden));
+  shelfHead.addEventListener('click', (event) => {
+    event.stopPropagation();
+    setShelf(hiddenEl.hidden);
+  });
+}
+setShelf(false);
+
+button.addEventListener('click', () => {
   if (picker.hidden) open();
-  else if (event.detail > 0) {
-    // A double-tap inside the panel should not close it; only a deliberate
-    // second press on the button does.
-  }
-  taps += 1;
-  clearTimeout(tapTimer);
-  tapTimer = setTimeout(() => (taps = 0), 900);
-  if (taps >= SHELF_TAPS) {
-    taps = 0;
-    hiddenEl.hidden = false;
-    shelfHint.textContent = `${hidden.length} palettes — Omarchy's own`;
-    open();
-  }
 });
 
 document.addEventListener('click', (event) => {
