@@ -34,6 +34,7 @@
     "test:place": "bun --cwd=apps/watchtower run test:place",
     "test:queue": "bun --cwd=apps/watchtower run test:queue",
     "test:release": "bash scripts/release.check.sh",
+    "test:smoke": "bun --cwd=apps/watchtower run test:smoke",
     "typecheck": "bun check .",
     "typecheck:tsc": "bun --cwd=apps/watchtower run typecheck:tsc && bun --cwd=apps/watchtower-lens run typecheck:tsc"
   }
