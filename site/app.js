@@ -22,7 +22,13 @@ const picker = document.getElementById('picker');
 const curatedEl = document.getElementById('picker-modes');
 const darkCol = document.getElementById('picker-dark');
 const lightCol = document.getElementById('picker-light');
-const hiddenEl = document.getElementById('picker-hidden');
+const omDarkCol = document.getElementById('omarchy-dark');
+const omLightCol = document.getElementById('omarchy-light');
+const panelCurated = document.getElementById('panel-curated');
+const panelOmarchy = document.getElementById('panel-omarchy');
+const curatedHead = document.getElementById('curated-head');
+const curatedHint = document.getElementById('curated-hint');
+const shelfHead = document.getElementById('shelf-head');
 const shelfHint = document.getElementById('shelf-hint');
 const modeEl = document.getElementById('picker-mode');
 const footer = document.getElementById('footer-theme');
@@ -82,7 +88,7 @@ function apply(id) {
   }
 }
 
-function row(theme, hiddenShelf = false) {
+function row(theme) {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = 'theme';
@@ -92,7 +98,7 @@ function row(theme, hiddenShelf = false) {
   el.querySelector('.swatch').style.background = swatch(theme);
   el.addEventListener('click', () => {
     apply(theme.id);
-    if (!hiddenShelf) close();
+    close();
   });
   return el;
 }
@@ -124,7 +130,11 @@ curatedEl.append(
 for (const theme of curated) {
   (theme.mode === 'light' ? lightCol : darkCol).append(row(theme));
 }
-hiddenEl.append(...hidden.map((t) => row(t, true)));
+// The shelf is two columns too, split by mode the same way — twenty-three rows in
+// one column is a scrollbar, twelve and eleven is a list you can read.
+for (const theme of hidden) {
+  (theme.mode === 'light' ? omLightCol : omDarkCol).append(row(theme));
+}
 
 function open() {
   picker.hidden = false;
@@ -135,27 +145,38 @@ function close() {
   button.setAttribute('aria-expanded', 'false');
 }
 
-// The Omarchy shelf is a disclosure, not an easter egg: this is a website, and a
-// theme list that needs three taps on a label to appear is a theme list most people
-// never see. The `omarchy` row is a button that opens and closes it, collapsed by
-// default so the panel does not become forty-three rows at once. (The app keeps its
-// three-tap gesture; `lib/easterEgg.ts` owns that rule, and this is not it.)
-const shelfHead = document.getElementById('shelf-head');
+// Two sections, one open at a time: the app's own palettes plus the twenty curated
+// schemes, and Omarchy's shelf. An accordion, because forty-three rows in a 320 px
+// panel is a scroll rather than a choice — and because the shelf should be visible
+// to anyone who can click a row, not only to someone who guesses a gesture.
+//
+// Clicking the open section collapses it; clicking the other opens that one and
+// closes this one. Both closed is allowed and is not a state anyone gets stuck in:
+// the headers stay.
+curatedHint.textContent = String(curated.length);
+shelfHint.textContent = String(hidden.length);
 
-function setShelf(openShelf) {
-  hiddenEl.hidden = !openShelf;
-  shelfHead.setAttribute('aria-expanded', String(openShelf));
-  shelfHint.textContent = openShelf ? `${hidden.length} palettes` : `show ${hidden.length}`;
+function setPanel(which) {
+  const curatedOpen = which === 'curated';
+  const omarchyOpen = which === 'omarchy';
+  panelCurated.hidden = !curatedOpen;
+  panelOmarchy.hidden = !omarchyOpen;
+  curatedHead.setAttribute('aria-expanded', String(curatedOpen));
+  shelfHead.setAttribute('aria-expanded', String(omarchyOpen));
 }
 
-if (shelfHead) {
-  shelfHead.setAttribute('aria-expanded', String(!hiddenEl.hidden));
-  shelfHead.addEventListener('click', (event) => {
+function togglePanel(which) {
+  const isOpen = (which === 'curated' ? panelCurated : panelOmarchy).hidden === false;
+  setPanel(isOpen ? null : which);
+}
+
+for (const [head, which] of [[curatedHead, 'curated'], [shelfHead, 'omarchy']]) {
+  head?.addEventListener('click', (event) => {
     event.stopPropagation();
-    setShelf(hiddenEl.hidden);
+    togglePanel(which);
   });
 }
-setShelf(false);
+setPanel('curated');
 
 button.addEventListener('click', () => {
   if (picker.hidden) open();
