@@ -114,21 +114,86 @@ header.bar {
   display: flex; align-items: center; gap: 12px;
   height: 48px;
 }
-.brand { display: flex; align-items: center; gap: 8px; }
-.brand svg { width: 22px; height: 22px; color: var(--color-mark); overflow: visible; }
-.brand .word {
-  font-weight: 600; letter-spacing: -0.01em; font-size: 15px;
+/* The wordmark: the tower, the word, and the light that reverses the word.
+
+   This is the *app's* beacon, ported rather than re-imagined — the same shape,
+   the same numbers, the same knock-out — so the front page and the thing it
+   advertises show one logo. `apps/watchtower/src/index.css` is the original and
+   `apps/watchtower/src/components/Wordmark.tsx` is the component; read the long
+   comment there for why the slab is opaque, why the reversed word is painted in
+   `--color-background`, and why the source edge is the tower's right window.
+
+   What is different here is only the trigger. The app plays it once when the
+   shell mounts (a login); a static page mounts once and then never again, so a
+   mount-time flourish would be a page-load effect. This one is fired by the
+   theme picker (`app.js`, `flashLight`): a new scheme is the moment the page
+   visibly changes colour, which is exactly when a light being switched on reads
+   as one.
+
+   The box is the app's box, in px: `px-1.5` padding, a 16 px mark, `gap-1.5`, a
+   15 px word at its natural line height, `py-1`. Those five numbers are what make
+   the reversed copy land on the real word, so they are stated once here and the
+   markup follows them. The geometry inside is measured in this page's own render
+   (Inter Web at 15 px/600, not the app's system stack), not copied — the word is
+   a different width here, and a clip-path that assumes the app's 96 px word puts
+   the hyphenate past the 'o'. */
+.brand {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 6px;
+  overflow: hidden; border-radius: 6px;
+  font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.5;
 }
-/* The app's beacon: one pass of light across the wordmark, once, on load. */
-.brand .word { position: relative; overflow: hidden; }
-.brand .word::after {
-  content: ''; position: absolute; inset: 0;
-  background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--color-beam) 70%, transparent) 50%, transparent 70%);
-  transform: translateX(-120%);
-  animation: beam 1.6s ease-out 0.4s 1 forwards;
-  mix-blend-mode: screen;
+.brand-mark {
+  position: relative; z-index: 30; flex: none;
+  width: 16px; height: 16px;
+  /* The app's 2.1 px: the tower *stands* on the word's baseline instead of
+     hanging below it (its ink bottom is viewBox y 489.9, not 512). */
+  transform: translateY(-2.1px);
+  color: var(--color-mark); overflow: visible;
 }
-@keyframes beam { to { transform: translateX(120%); } }
+.brand-word { position: relative; z-index: 10; }
+
+/* The light. One flat, opaque `--color-beam` slab, clipped to the shape it
+   throws, with the word repeated in `--color-background` so the lit letters read
+   as knocked out of it — a film negative, not a glow laid over the text. */
+.brand-shine {
+  position: absolute; inset: 0; z-index: 20;
+  display: flex; align-items: center; gap: 6px; padding: 0 6px;
+  white-space: nowrap; pointer-events: none;
+  background: var(--color-beam);
+  color: var(--color-background);
+  opacity: 0;
+  /* Source: the right window. Hypotenuse down to the 'o' at the baseline, then a
+     band of full text height to the link's edge, so 'wer' is lit too.
+
+     Same shape as the app's, measured in this page rather than copied, because
+     the app's numbers belong to the app's 130 px box and this one is 118: the
+     window edges are the same 14.5/8.15/9.65 (the 16 px mark sits at (6, 5.15)
+     here too, so 6 + 8.5, 5.15 + 3 and 5.15 + 4.5 land identically), but the
+     word is Inter Web at 15 px/600 — 84 px wide, not the app's 96 — so the
+     hyphenate meets the baseline at 28 + 48.5 = 76.5 instead of 88.8, and the
+     baseline itself is 20.5, half a pixel below the app's 20.4. The two right
+     edges are 100% on purpose: the band ends at the box's own edge, whatever
+     the word measures. */
+  clip-path: polygon(14.5px 8.15px, 100% 8.15px, 100% 20.7px, 76.5px 20.7px, 14.5px 9.65px);
+  /* A ramp rather than a cut, so the animation's ends land softly instead of
+     switching on. 60 ms is the app's number. */
+  transition: opacity 60ms linear;
+}
+/* Where the tower is: reserved, never painted — the mark draws itself above this
+   slab, so the light comes out of the window rather than sitting on the roof. */
+.brand-shine-tower { width: 16px; height: 16px; flex: none; }
+
+/* The run: one fade cycle and that is all. Replayed by `flashLight` in app.js,
+   which re-adds this class. */
+.brand-shine-run { animation: watchtower-shine 6s ease-in-out 1; }
+@keyframes watchtower-shine {
+  0%, 4% { opacity: 0; }
+  14% { opacity: 1; }
+  52% { opacity: 1; }
+  68%, 100% { opacity: 0; }
+}
 
 .spacer { flex: 1; }
 
@@ -317,5 +382,7 @@ footer .row { justify-content: space-between; }
 footer .mono { font-size: 11px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .brand .word::after { animation: none; }
+  /* Decoration on every page, so it simply stays off — the base rule is already
+     `opacity: 0`. Same guard as the app's. */
+  .brand-shine { animation: none; opacity: 0; }
 }
