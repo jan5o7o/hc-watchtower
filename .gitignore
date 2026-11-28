@@ -1,0 +1,32 @@
+# dependencies. No trailing slash: in a worktree the root node_modules is a
+# *symlink* to the live checkout's copy, and `node_modules/` would miss it.
+node_modules
+
+# build output
+dist/
+
+# local data (sqlite cache lives under $HOME/.local/share/watchtower)
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# runtime sockets for ssh forwards
+*.sock
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# editor / os
+.DS_Store
+*.log
+
+# impeccable's transient live-edit scaffolding; the critique archive next to it is
+# kept, because it is the backlog `$impeccable polish` reads
+.impeccable/live/
+
+# the operator's own scrub patterns (see scripts/check-public-scrub.sh)
+scripts/.scrub-leak
+scripts/.scrub-soft

@@ -1,0 +1,21 @@
+# The gateway's own ssh path to machine-a (demo host container).
+#
+# Two links exist in this app and this file is only one of them:
+#   - the core dials a machine with its own ssh master, authenticated once when
+#     the machine was added;
+#   - the gateway spawns `ssh -o BatchMode=yes <target>` per read — the file
+#     drawer, transcripts, the folder picker, the model list — as its own user,
+#     with no terminal to answer a prompt, which is why this key has no
+#     passphrase.
+# Neither link implies the other; docs/machine-access.md is the long version.
+#
+# Host keys are not checked: every container mints a new one on start, and a demo
+# that asked you to accept fingerprints would be a demo nobody runs.
+Host machine-a
+  User root
+  IdentityFile /root/.ssh/id_ed25519
+  IdentitiesOnly yes
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  HostKeyAlgorithms +ssh-rsa
+  LogLevel ERROR

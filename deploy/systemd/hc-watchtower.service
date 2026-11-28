@@ -1,0 +1,27 @@
+# The gateway — API, SPA, websocket, session lifecycle.
+#
+# A flat release (server/ dist/ package.json, no node_modules) or a checkout, it
+# makes no difference to the unit. Template: replace <user>, <dir> and the env
+# file path if yours differs.
+[Unit]
+Description=hc-watchtower — fleet dashboard for hc terminals and pi sessions
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=<user>
+WorkingDirectory=<dir>
+EnvironmentFile=/etc/hc-watchtower.env
+ExecStart=/home/<user>/.bun/bin/bun server/main.ts
+Restart=always
+RestartSec=3
+# Every reverse `ssh -R` this instance creates is a child of it: control-group
+# makes sure none survives a restart and later takes another instance's socket.
+KillMode=control-group
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

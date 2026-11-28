@@ -1,0 +1,75 @@
+#
+# demo/Dockerfile.machine — machine-a: the machine cards actually run on.
+#
+# Real sshd, real python3 (the drawer, the folder picker, the transcript reader),
+# real git, real node and **real pi**. That is the difference between this and
+# dev/fleet's fixture, whose pi is a stub: here a card can genuinely be started,
+# and whether it produces a change depends on the provider key you give it.
+FROM node:22-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    HOME=/root \
+    PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      ca-certificates curl git openssh-server procps python3 \
+ && rm -rf /var/lib/apt/lists/*
+
+# pi: the agent every session runs. Installed the way the docs say — globally,
+# with --ignore-scripts so a package cannot run code as root at install time.
+RUN npm i -g --ignore-scripts @earendil-works/pi-coding-agent \
+ && npm cache clean --force \
+ && pi --version
+
+# sshd: key auth only, no passwords, root by key (it is a throwaway container).
+RUN mkdir -p /run/sshd /root/.ssh /etc/ssh/sshd_config.d \
+ && printf '%s\n' 'PermitRootLogin prohibit-password' \
+      'PasswordAuthentication no' \
+      'KbdInteractiveAuthentication no' \
+      'PubkeyAuthentication yes' \
+      'UsePAM no' \
+      'StrictModes yes' \
+      'AllowTcpForwarding yes' \
+      'X11Forwarding no' \
+      'PrintMotd no' \
+      'HostKey /etc/ssh/ssh_host_ed25519_key' \
+      > /etc/ssh/sshd_config.d/demo.conf \
+ # Host keys are not baked in: every container mints its own on start, so two
+ # demos never share an identity. (`openssh-server` generates some at install;
+ # they are removed here and the entrypoint makes new ones.)
+ && rm -f /etc/ssh/ssh_host_*
+
+# The checkout a demo card runs in. `git init` here rather than at boot so the
+# image is the same tree every time; the entrypoint commits the first revision so
+# a card always starts from a clean tree.
+RUN mkdir -p /work/demo-repo && cd /work/demo-repo \
+ && git init -q -b main \
+ && printf '%s\n' \
+      '# demo-repo' \
+      '' \
+      'The checkout a hc-watchtower demo card runs in.' \
+      '' \
+      '`npm test` here is the done test the seeded card reports:' \
+      '' \
+      '    npm test  ->  "demo-repo: ok"' \
+      > README.md \
+ && printf '%s\n' \
+      '{' \
+      '  "name": "demo-repo",' \
+      '  "private": true,' \
+      '  "scripts": { "test": "echo \\"demo-repo: ok\\"" }' \
+      '}' \
+      > package.json \
+ && git add -A \
+ && git -c user.email=demo@example.invalid -c user.name=demo commit -q -m 'demo-repo: the starting point'
+
+# pi's default model, so a session does not open at a provider picker. Only the
+# default is set here: `pi auth` credentials come from the environment (or a
+# mounted ~/.pi), and a machine with neither still runs — it just cannot answer.
+COPY entrypoint-machine.sh /usr/local/bin/entrypoint-machine
+RUN chmod 755 /usr/local/bin/entrypoint-machine
+
+EXPOSE 22
+WORKDIR /work/demo-repo
+ENTRYPOINT ["/usr/local/bin/entrypoint-machine"]

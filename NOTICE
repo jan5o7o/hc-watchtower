@@ -1,0 +1,60 @@
+hc-watchtower
+Copyright 2026 hc-watchtower contributors
+
+This product is licensed under the Apache License, Version 2.0. See LICENSE.
+
+It includes the following third-party material. Full attribution and the licence
+texts are in ATTRIBUTIONS.md.
+
+Watchtower icon
+  "Watchtower" by Delapouite — https://game-icons.net/1x1/delapouite/watchtower.html
+  Obtained via SVG Repo (id 323619) — https://www.svgrepo.com/svg/323619/watchtower
+  Licensed under CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+  Changes: the in-app mark renders the same path in currentColor instead of black;
+  public/favicon.svg is a cropped, recoloured derivative of
+  public/watchtower.svg; public/watchtower.svg is the unmodified asset.
+  Used as an identity mark, not a trademark; this project claims no exclusive
+  right to it.
+
+Theme palettes
+  Base24 schemes from tinted-theming/schemes (MIT),
+  Copyright (c) 2022 Tinted Theming (https://github.com/tinted-theming).
+  Omarchy palettes from Omarchy (MIT), https://github.com/basecamp/omarchy,
+  Copyright (c) David Heinemeier Hansson.
+
+Wallpapers
+  public/omarchy/*.jpg are downscaled copies of backgrounds shipped in the
+  MIT-licensed Omarchy repository (same theme names). The subjects are
+  public-domain paintings; the downscaling and re-encoding are ours.
+
+Typefaces
+  Inter, Geist, Geist Mono, Source Sans 3, Source Code Pro, Fira Code,
+  JetBrains Mono, Atkinson Hyperlegible — SIL Open Font License 1.1.
+  The licence text is at apps/watchtower/public/fonts/OFL.txt.
+
+Vendored UI components
+  apps/watchtower/src/components/ui/* copied verbatim from the smoothui.dev
+  registry (MIT), https://github.com/educlopez/smoothui,
+  Copyright (c) 2024 Eduardo Calvo.
+  Per-component source URLs and dates: apps/watchtower/src/components/ui/SOURCES.md
+
+The MIT License, which covers the theme palettes, the wallpapers and the
+vendored UI components:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

@@ -1,0 +1,74 @@
+# The gate. Nothing merges without it, and it runs the same commands a person
+# runs locally — no CI-only path, because a second path is a second answer.
+name: gates
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  # Also runnable by hand: useful when an event does not fire, and the only way
+  # to re-run the gate on a branch without pushing a commit. The container
+  # fixture lives in fleet.yml for the same reason — a dispatch of the gate
+  # should run the gate.
+  workflow_dispatch:
+
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Bun runs both processes. Pin it: `bunfig.toml` relies on the hoisted
+      # linker, and a different major changes resolution under us.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      # Node is for the build (`tsc`, `vite`) and it is also `pi`'s floor on any
+      # machine a session can start on, so the version here is the version the
+      # docs promise.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - run: bun install --frozen-lockfile
+
+      # `bun check` is the fast one — 0.4 s against 16 s, same 252-file scope, and
+      # the same TypeScript error codes on every class probed (a wrong primitive, a
+      # wrong argument, an unknown property, an excess property, a strict-null
+      # violation, a missing export). It is also young, so tsc stays the authority
+      # on the same commit: two checkers is cheap next to one that quietly stops
+      # agreeing with the language.
+      - run: bun run typecheck
+      - run: bun run typecheck:tsc
+
+      # `bun run test` calls the suites explicitly. Do NOT replace this with
+      # `bun test`: discovery truncates on the three `*.check.ts` harnesses
+      # (they call process.exit at module scope), and the run goes green having
+      # executed one file and skipped nine.
+      - run: bun run test
+
+      # The release swap is a syscall and a retention rule, not a documented
+      # intention: this builds two fixture releases, watches index.html during
+      # the exchange, and asks for the old chunk over HTTP.
+      - run: bun run test:release
+
+      - run: bun run check:hc
+
+      # The only automated answer to "did a hostname get back into a shipping
+      # file". It tolerates attribution lines and test fixtures by decision and
+      # fails on everything else.
+      - run: bun run check:public
+
+      - run: bun run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: apps/watchtower/dist
+          retention-days: 7

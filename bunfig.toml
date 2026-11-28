@@ -1,0 +1,7 @@
+[install]
+# hoisted, not the default isolated layout: this repo has one app, and every
+# command in AGENTS.md and MACBOOK.md names a path like
+# `node node_modules/typescript/bin/tsc`. Isolated puts those under
+# apps/watchtower/node_modules instead, which made a fresh clone typecheck-
+# impossible with the documented commands.
+linker = "hoisted"

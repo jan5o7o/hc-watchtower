@@ -1,0 +1,21 @@
+# ssh config for the fixture host container.
+#
+# Two independent links exist in this app and this file is only one of them:
+#   - hc dials a machine with its own ssh master (its own config, its own key,
+#     authenticated once when the machine is added);
+#   - the gateway spawns `ssh -o BatchMode=yes <target>` per read (file drawer,
+#     transcripts, folder picker, model list), as its own user, with no terminal
+#     to answer a prompt — which is why this key has no passphrase.
+# Both point at the same containers here; see docs/machine-access.md in the repo
+# for why neither link implies the other.
+#
+# Host keys are not checked: every container generates a new one on start, and a
+# fixture that asked you to accept fingerprints would be a fixture nobody runs.
+Host machine-a machine-b
+  User root
+  IdentityFile /root/.ssh/id_ed25519
+  IdentitiesOnly yes
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  HostKeyAlgorithms +ssh-rsa
+  LogLevel ERROR

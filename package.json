@@ -1,0 +1,40 @@
+{
+  "name": "hc-watchtower",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "bun --cwd=apps/watchtower run build",
+    "check:hc": "node scripts/check-hc-only.mjs",
+    "check:public": "bash scripts/check-public-scrub.sh",
+    "dev": "bun --cwd=apps/watchtower-lens run start & bun --cwd=apps/watchtower run dev",
+    "dev:lens": "bun --cwd=apps/watchtower-lens run start",
+    "doctor": "bash doctor.sh",
+    "release": "bash scripts/release.sh",
+    "serve": "bun --cwd=apps/watchtower run serve",
+    "serve:lens": "bun --cwd=apps/watchtower-lens run start",
+    "site:check": "SITE_CHECK=1 bun scripts/build-site.ts",
+    "site:serve": "bun -e \"Bun.serve({port:5350,fetch:r=>new Response(Bun.file('site/'+new URL(r.url).pathname.replace(/^\\//,'')||'index.html'))})\"",
+    "site:themes": "bun scripts/build-site.ts",
+    "test": "bun --cwd=apps/watchtower run test && bun --cwd=apps/watchtower-lens run test",
+    "test:audit": "bun --cwd=apps/watchtower run test:audit",
+    "test:board": "bun --cwd=apps/watchtower run test:board",
+    "test:board-live": "bun --cwd=apps/watchtower run test:board-live",
+    "test:chat": "bun --cwd=apps/watchtower run test:chat",
+    "test:dirs": "bun --cwd=apps/watchtower run test:dirs",
+    "test:files": "bun --cwd=apps/watchtower run test:files",
+    "test:inuse": "bun --cwd=apps/watchtower run test:inuse",
+    "test:lens": "bun --cwd=apps/watchtower-lens run test",
+    "test:live": "bun --cwd=apps/watchtower run test:live",
+    "test:place": "bun --cwd=apps/watchtower run test:place",
+    "test:queue": "bun --cwd=apps/watchtower run test:queue",
+    "test:release": "bash scripts/release.check.sh",
+    "typecheck": "bun check .",
+    "typecheck:tsc": "bun --cwd=apps/watchtower run typecheck:tsc && bun --cwd=apps/watchtower-lens run typecheck:tsc"
+  }
+}

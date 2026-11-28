@@ -1,0 +1,84 @@
+#
+# demo/Dockerfile.host — the container the gateway and the lens run on.
+#
+# Built from demo/.context, which `demo.sh` stages: the repo source under `app/`
+# (and nothing else — bun and herdr-core are installed here, so the demo needs
+# docker and no other tools, on any host architecture).
+#
+# The SPA is built on first boot by the entrypoint, not here, because the build
+# prerenders the shell by fetching `localhost` and /etc/hosts is read-only during
+# a build. dev/fleet does the same thing for the same reason.
+FROM node:22-slim AS node
+
+FROM debian:stable-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    HOME=/root \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# openssh-client: hc's link to the machine, and the gateway's own link (the file
+#   drawer, transcripts, the folder picker — one BatchMode spawn per read).
+# python3: this container is also the fleet's `local` machine, and those reads
+#   run `python3 -c` here.
+# git: worktrees. curl: the seed script and the healthcheck.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      ca-certificates curl git openssh-client procps python3 unzip \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+# npm as well as node: pi is installed with it below, and the official image is
+# where npm comes from (Debian slim has neither).
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+# The two binaries that are not in apt, installed *inside* the image from the
+# projects' own installers — so the demo needs docker and nothing else, and works
+# on a laptop whose bun and herdr-core are macOS builds that a Linux container
+# could not run. Pin them with --build-arg BUN_VERSION= / HC_VERSION=.
+ARG BUN_VERSION=
+ARG HC_VERSION=
+RUN set -eux; \
+    arch="$(uname -m)"; case "$arch" in x86_64|amd64) arch=x64 ;; arm64|aarch64) arch=aarch64 ;; esac; \
+    curl -fsSL https://bun.sh/install | bash -s "bun-v${BUN_VERSION:-1.4.5}"; \
+    mv /root/.bun/bin/bun /root/.bun/bin/bunx /usr/local/bin/; \
+    curl -fsSL https://releases.herdr.dev/core/install.sh \
+      | env HC_INSTALL_DIR=/usr/local/bin ${HC_VERSION:+HC_VERSION=$HC_VERSION} sh; \
+    bun --version; hc --version
+
+# A Debian *login* shell resets PATH from /etc/profile, and a session's own `hc`
+# calls run under one. `/usr/local/bin` is on the default PATH, but say it anyway
+# so the two shells this image is asked to be cannot disagree.
+RUN printf '%s\n' 'export PATH=/usr/local/bin:$PATH' > /etc/profile.d/demo-path.sh
+
+# The gateway's own ssh path to machine-a. The key itself is a throwaway mounted
+# at run time; host keys are not checked because every container mints a new one.
+COPY ssh_config /root/.ssh/config
+RUN chmod 700 /root/.ssh && chmod 600 /root/.ssh/config
+
+# pi on the host too, not only on machine-a. The gateway is a machine in the fleet
+# (`local`), and a host without pi makes it say so in a red banner — correct, and
+# wrong for a demo whose point is that nothing is missing.
+RUN npm i -g --ignore-scripts @earendil-works/pi-coding-agent \
+ && npm cache clean --force \
+ && pi --version
+
+COPY app/ /app/
+WORKDIR /app
+
+# Dependencies at build time (a cache hit on rebuild); the SPA itself is built on
+# first boot, because the build prerenders the shell by fetching `localhost` and
+# /etc/hosts is read-only while an image is being built — the entrypoint fixes
+# that line first, then builds. This is the same order dev/fleet uses, for the
+# same reason.
+RUN bun install --frozen-lockfile
+
+COPY entrypoint-host.sh /usr/local/bin/entrypoint-host
+RUN chmod 755 /usr/local/bin/entrypoint-host
+
+EXPOSE 5270
+ENTRYPOINT ["/usr/local/bin/entrypoint-host"]
+# The gateway, through the repo's own script: `bun --cwd=apps/watchtower run
+# serve`, which is the same line `docs/getting-started.md` tells a person to run.
+CMD ["bun", "run", "serve"]

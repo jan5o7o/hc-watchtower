@@ -1,0 +1,51 @@
+# syntax=docker/dockerfile:1
+#
+# dev/fleet/Dockerfile.machine — a fleet machine: something hc dials, something
+# the gateway reads files and transcripts from.
+#
+# This is a TEST FIXTURE, not a supported image. See dev/fleet/README.md.
+#
+# One Dockerfile, two machines, because the difference between "healthy" and
+# "live terminal, empty transcript" is exactly one package:
+#
+#   WITH_PYTHON3=1  machine-a — everything the gateway needs
+#   WITH_PYTHON3=0  machine-b — no python3, so every `ssh … python3 -c` read
+#                   fails while the terminal itself is live and attachable.
+#
+# That failure is a real one, not a contrived one: the file drawer, the folder
+# picker and the transcript reader each shell out to `python3 -c` on the target
+# machine (server/files.ts, server/sessions/dirs.ts, server/sessions/transcript.ts).
+# A machine with no python3 therefore lists its terminals and cannot show you
+# anything about them — see docs/machine-access.md.
+FROM node:22-slim AS node
+
+FROM debian:stable-slim
+
+ARG WITH_PYTHON3=1
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    HOME=/root \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# openssh-server: the door hc and the gateway both come in through.
+# procps: `ps` for a human poking around in `docker compose exec`.
+# git: so a future scenario can exercise worktrees without a rebuild.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+      ca-certificates git openssh-server procps; \
+    if [ "$WITH_PYTHON3" = "1" ]; then apt-get install -y --no-install-recommends python3; fi; \
+    rm -rf /var/lib/apt/lists/*
+
+# node 22 for the pi shim below — the same shape the real pi has.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+
+COPY fake-pi /usr/local/bin/pi
+RUN chmod 755 /usr/local/bin/pi
+
+COPY sshd_fixture.conf /etc/ssh/sshd_config.d/00-fixture.conf
+COPY entrypoint-machine.sh /usr/local/bin/entrypoint-machine
+RUN chmod 755 /usr/local/bin/entrypoint-machine
+
+EXPOSE 22
+ENTRYPOINT ["/usr/local/bin/entrypoint-machine"]

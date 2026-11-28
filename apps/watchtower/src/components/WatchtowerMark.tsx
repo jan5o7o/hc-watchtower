@@ -1,0 +1,50 @@
+// The watchtower mark, for the header wordmark: a watchtower.
+//
+// This is the tower asset from SVG Repo (`public/watchtower.svg`, id 323619) —
+// the same glyph the tab favicon already draws. It lives here inline (rather
+// than an `<img src>` or a runtime asset fetch) so it takes `currentColor`, and
+// the colour is *this component's* job rather than the caller's: the two headers
+// and the login screen paint the same mark, and the one time the colour lived at
+// each call site they all hardcoded the same pink — which no theme could repaint.
+// So the mark paints `text-mark`, a token every palette defines (`index.css` for
+// the app's own light/dark, `lib/themes.ts` for the Base24 schemes), and a caller
+// passes size and nothing else.
+//
+// **The glyph is a filled shape with its openings cut out of it** — the lantern's
+// two window panes, the railing's slots and the lattice are transparent holes
+// (`fill-rule` nonzero, opposite subpath directions). The header's beacon relies
+// on that: its glow is painted *behind* this mark, so it shows through the window
+// panes and nowhere else on the tower, which is what makes the light read as
+// coming out of the window rather than sitting on the roof.
+//
+// So the `d` below must stay byte-identical to `public/watchtower.svg` (the tab
+// favicon) — `WatchtowerMark.test.ts` pins that. It drifted once: the inlined
+// copy was missing the right window pane and the railing's last slot, and because
+// every subpath after them is a *relative* move, the whole lattice below shifted
+// left with them — the mark was a mangled tower that still typechecked.
+//
+// Licence: **CC BY 3.0**, "Watchtower" by Delapouite via game-icons.net and the
+// SVG Repo registry (id 323619) — see `ATTRIBUTIONS.md`. The glyph is a solid
+// (filled) shape, so it reads heavier than a stroked icon — fine at the 16–20 px
+// the header and login give it.
+import { cn } from '../lib/utils';
+
+export default function WatchtowerMark({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 512 512"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className={cn('shrink-0 text-mark', className)}
+    >
+      {/* The tower from `public/watchtower.svg`: `currentColor` is applied via
+          the path's `fill`, so the stroke-scoped `fill="none"` on the <svg> is
+          overridden for this single path and the mark takes the caller's colour. */}
+      <path
+        fill="currentColor"
+        d="M256 32l-96 48h23v71h-32v50h30.945L155.36 440.244l-.653.477.522.72-4.175 37.566-.994 8.945 17.89 1.99.995-8.946L171.61 457h168.78l2.665 23.994.994 8.945 17.89-1.99-.995-8.944-4.174-37.567.523-.72-.654-.476L330.054 201H361v-50h-32V80h23l-96-48zm-48 64h32v48h-32V96zm64 0h32v48h-32V96zm-103 73h14v14h-14v-14zm32 0h14v14h-14v-14zm32 0h14v14h-14v-14zm32 0h14v14h-14v-14zm32 0h14v14h-14v-14zm32 0h14v14h-14v-14zm-113.328 32h80.656L256 236.848 215.672 201zm-16.65 9.283L240.33 247h-45.385l4.08-36.717zm113.955 0l4.08 36.717h-45.385l41.305-36.717zM192.945 265h31.383l-34.822 30.953 3.44-30.953zm58.477 0h9.156l51.75 46H199.672l51.75-46zm36.25 0h31.383l3.44 30.953L287.67 265zm-83.994 64h104.644L256 367.053 203.678 329zm-18.8 8.586L236.323 375h-55.6l4.157-37.414zm142.243 0L331.278 375h-55.6l51.444-37.414zM178.724 393h41.6l-45.26 32.914 3.66-32.914zm72.205 0h10.144l63.25 46H187.678l63.25-46zm40.75 0h41.6l3.658 32.914L291.678 393z"
+      />
+    </svg>
+  );
+}

@@ -1,0 +1,48 @@
+# Publish site/ to GitHub Pages.
+#
+# The site is static: no build step, no dependencies, one HTML file, one CSS file,
+# one module and the generated palettes. That is the point — a front page that
+# cannot rot while the app moves, and whose theme list comes from the app's own
+# theme engine (`bun run site:themes`), checked here so a palette change cannot
+# leave the site describing an old one.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'scripts/build-site.ts', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: the palettes are generated, and must be current
+        run: bun run site:check
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

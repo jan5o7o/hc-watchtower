@@ -1,0 +1,11 @@
+# dev/fleet is a test fixture; these are outputs of running it, not sources.
+#
+# .context/  the staged build context: the repo source plus bun and herdr-core
+#            copied from the machine that ran a scenario (120 MB, and a copy of
+#            a binary that must never be committed).
+# .keys/     the throwaway ssh keypair the host container uses. Never commit a
+#            private key, even one whose only power is logging into a container.
+# .run/      scratch space for a scenario that needs a file shared with the host.
+.context/
+.keys/
+.run/

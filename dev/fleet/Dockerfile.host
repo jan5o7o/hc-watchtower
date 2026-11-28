@@ -1,0 +1,98 @@
+# syntax=docker/dockerfile:1
+#
+# dev/fleet/Dockerfile.host — the "clean machine" the gateway and the lens run on.
+#
+# This is a TEST FIXTURE, not a supported image. Nothing in the app's README
+# points here and nothing should: the supported way to install watchtower is
+# deploy/ on a machine you own, and Phase 8 of the release
+# checklist (a real clean machine) still applies. See dev/fleet/README.md.
+#
+# Build context is dev/fleet/.context, staged by dev/fleet/lib.sh — it holds the
+# repo source under app/ plus the binaries below. Do not `docker build` this
+# file against the repo root; `bun run build` in the container would then write
+# into the checkout you are testing.
+#
+# Why the binaries are copied instead of downloaded
+# --------------------------------------------------
+# bun and hc/herdr-core are not in apt, and a fixture that reached the network
+# for them would fail on a host with no route to bun.sh or to wherever hc is
+# published — while the rest of the fixture (apt packages, `bun install`) only
+# needs a Debian mirror and a registry. Both are copied from the machine running
+# the fixture, which also guarantees the container runs the *same* hc version the
+# developer is testing against (0.1.21 here) rather than whatever `latest` means
+# that afternoon. lib.sh copies them into .context; the paths they came from are
+# printed by `docker compose build`.
+#
+# node 22 is copied out of the official image rather than installed from apt
+# (Debian trixie ships 20): the build scripts in package.json call `node
+# node_modules/vite/bin/vite.js`, and pi — the thing these containers exist to
+# stand in for — is a `#!/usr/bin/env node` shim.
+FROM node:22-slim AS node
+
+FROM debian:stable-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    HOME=/root \
+    PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# openssh-client: the gateway's own link to the machines (BatchMode, one spawn
+#   per read) and hc's link to them.
+# python3: this container *is* the fleet's `local` machine, and the file drawer,
+#   the folder picker and the transcript reader run `python3 -c` on it.
+# procps: `ps`, which is how scenario 01 looks for a live `ssh -R`.
+# git: worktrees (a card's own checkout) shell out to it.
+# curl: the scenarios' health probes.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      ca-certificates curl git openssh-client procps python3 \
+ && rm -rf /var/lib/apt/lists/*
+
+# node 22 (the binary only; npm is not used here — bun installs and node runs vite)
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+
+# The two binaries that are not on apt. Copied from the docker host by lib.sh.
+COPY bun /usr/local/bin/bun
+COPY herdr-core /root/.local/bin/hc
+RUN chmod 755 /usr/local/bin/bun /root/.local/bin/hc \
+ && ln -sf /usr/local/bin/bun /usr/local/bin/bunx
+
+# The ssh spy: records every ssh the app spawns, then execs the real one.
+#
+# It has to be /usr/bin/ssh itself: the gateway's reads look ssh up on PATH, and
+# the retired forward supervisor spawned it by absolute path. A spy here sees
+# both, so an `ssh -R` reintroduced by any caller is still recorded by scenario
+# 01 — which is the half that matters.
+RUN mv /usr/bin/ssh /usr/bin/ssh.real
+COPY ssh-shim /usr/bin/ssh
+RUN chmod 755 /usr/bin/ssh
+
+# A fake pi, so the gateway's pi probe and the shell's banner have an answer.
+COPY fake-pi /usr/local/bin/pi
+RUN chmod 755 /usr/local/bin/pi
+
+# `hc` lives where the app expects it (~/.local/bin), which the image's PATH has
+# and a Debian *login* shell does not: /etc/profile resets PATH. A real host has
+# the same layout and a login PATH that finds hc, so the login shell gets one too
+# — otherwise a session's own `hc` calls would be missing under a login shell.
+RUN printf '%s\n' 'export PATH=/root/.local/bin:/usr/local/bin:$PATH' \
+      > /etc/profile.d/fixture-path.sh
+
+# The gateway's own link to machine-a / machine-b.
+COPY ssh_config /root/.ssh/config
+RUN chmod 600 /root/.ssh/config
+
+COPY entrypoint-host.sh /usr/local/bin/entrypoint-host
+RUN chmod 755 /usr/local/bin/entrypoint-host
+
+# The repo source. No node_modules and no dist: a fixture that shipped a warm
+# node_modules could not tell you whether `bun install` still works, and a
+# shipped dist could not tell you whether the build does.
+COPY scenario-lib.sh /opt/fixture/scenario-lib.sh
+
+COPY app/ /app/
+
+WORKDIR /app
+EXPOSE 5270
+
+ENTRYPOINT ["/usr/local/bin/entrypoint-host"]
+CMD ["sleep", "infinity"]

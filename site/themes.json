@@ -1,0 +1,437 @@
+{
+  "curated": [
+    {
+      "id": "github-dark",
+      "label": "GitHub Dark",
+      "mode": "dark",
+      "pair": "github-light-high-contrast",
+      "swatch": {
+        "bg": "#0d1117",
+        "fg": "#58a6ff"
+      }
+    },
+    {
+      "id": "one-dark",
+      "label": "One Dark",
+      "mode": "dark",
+      "pair": "one-light",
+      "swatch": {
+        "bg": "#282c34",
+        "fg": "#4aa5f0"
+      }
+    },
+    {
+      "id": "dracula",
+      "label": "Dracula",
+      "mode": "dark",
+      "pair": null,
+      "swatch": {
+        "bg": "#282a36",
+        "fg": "#bd93f9"
+      }
+    },
+    {
+      "id": "night-owl",
+      "label": "Night Owl",
+      "mode": "dark",
+      "pair": null,
+      "swatch": {
+        "bg": "#011627",
+        "fg": "#82aaff"
+      }
+    },
+    {
+      "id": "tokyo-night-dark",
+      "label": "Tokyo Night",
+      "mode": "dark",
+      "pair": "tokyo-night-light",
+      "swatch": {
+        "bg": "#1a1b26",
+        "fg": "#2ac3de"
+      }
+    },
+    {
+      "id": "gruvbox-dark",
+      "label": "Gruvbox Dark",
+      "mode": "dark",
+      "pair": "gruvbox-light",
+      "swatch": {
+        "bg": "#282828",
+        "fg": "#458588"
+      }
+    },
+    {
+      "id": "nord",
+      "label": "Nord",
+      "mode": "dark",
+      "pair": null,
+      "swatch": {
+        "bg": "#2e3440",
+        "fg": "#81a1c1"
+      }
+    },
+    {
+      "id": "solarized-dark-patched",
+      "label": "Solarized Dark",
+      "mode": "dark",
+      "pair": "solarized-light",
+      "swatch": {
+        "bg": "#001e26",
+        "fg": "#2075c7"
+      }
+    },
+    {
+      "id": "catppuccin-mocha",
+      "label": "Catppuccin Mocha",
+      "mode": "dark",
+      "pair": "catppuccin-latte",
+      "swatch": {
+        "bg": "#1e1e2e",
+        "fg": "#89b4fa"
+      }
+    },
+    {
+      "id": "everforest",
+      "label": "Everforest Dark",
+      "mode": "dark",
+      "pair": "everforest-light-soft",
+      "swatch": {
+        "bg": "#2d353b",
+        "fg": "#7fbbb3"
+      }
+    },
+    {
+      "id": "github-light-high-contrast",
+      "label": "GitHub Light",
+      "mode": "light",
+      "pair": "github-dark",
+      "swatch": {
+        "bg": "#ffffff",
+        "fg": "#0349b4"
+      }
+    },
+    {
+      "id": "one-light",
+      "label": "One Light",
+      "mode": "light",
+      "pair": "one-dark",
+      "swatch": {
+        "bg": "#e7e7e9",
+        "fg": "#4078f2"
+      }
+    },
+    {
+      "id": "ayu-light",
+      "label": "Ayu Light",
+      "mode": "light",
+      "pair": null,
+      "swatch": {
+        "bg": "#f8f9fa",
+        "fg": "#399ee6"
+      }
+    },
+    {
+      "id": "solarized-light",
+      "label": "Solarized Light",
+      "mode": "light",
+      "pair": "solarized-dark-patched",
+      "swatch": {
+        "bg": "#fdf6e3",
+        "fg": "#268bd2"
+      }
+    },
+    {
+      "id": "tokyo-night-light",
+      "label": "Tokyo Night Light",
+      "mode": "light",
+      "pair": "tokyo-night-dark",
+      "swatch": {
+        "bg": "#d5d6db",
+        "fg": "#34548a"
+      }
+    },
+    {
+      "id": "gruvbox-light",
+      "label": "Gruvbox Light",
+      "mode": "light",
+      "pair": "gruvbox-dark",
+      "swatch": {
+        "bg": "#fbf1c7",
+        "fg": "#458588"
+      }
+    },
+    {
+      "id": "rose-pine-dawn",
+      "label": "Rosé Pine Dawn",
+      "mode": "light",
+      "pair": null,
+      "swatch": {
+        "bg": "#faf4ed",
+        "fg": "#907aa9"
+      }
+    },
+    {
+      "id": "everforest-light-soft",
+      "label": "Everforest Light",
+      "mode": "light",
+      "pair": "everforest",
+      "swatch": {
+        "bg": "#f3ead3",
+        "fg": "#3a94c5"
+      }
+    },
+    {
+      "id": "catppuccin-latte",
+      "label": "Catppuccin Latte",
+      "mode": "light",
+      "pair": "catppuccin-mocha",
+      "swatch": {
+        "bg": "#eff1f5",
+        "fg": "#1e66f5"
+      }
+    },
+    {
+      "id": "papercolor-light",
+      "label": "PaperColor Light",
+      "mode": "light",
+      "pair": null,
+      "swatch": {
+        "bg": "#eeeeee",
+        "fg": "#005f87"
+      }
+    }
+  ],
+  "hidden": [
+    {
+      "id": "omarchy-catppuccin-latte",
+      "label": "Catppuccin Latte",
+      "mode": "light",
+      "wallpaper": "/omarchy/catppuccin-latte.jpg",
+      "swatch": {
+        "bg": "#eff1f5",
+        "fg": "#1e66f5"
+      }
+    },
+    {
+      "id": "omarchy-catppuccin",
+      "label": "Catppuccin",
+      "mode": "dark",
+      "wallpaper": "/omarchy/catppuccin.jpg",
+      "swatch": {
+        "bg": "#1e1e2e",
+        "fg": "#89b4fa"
+      }
+    },
+    {
+      "id": "omarchy-ethereal",
+      "label": "Ethereal",
+      "mode": "dark",
+      "wallpaper": "/omarchy/ethereal.jpg",
+      "swatch": {
+        "bg": "#060b1e",
+        "fg": "#7d82d9"
+      }
+    },
+    {
+      "id": "omarchy-everforest",
+      "label": "Everforest",
+      "mode": "dark",
+      "wallpaper": "/omarchy/everforest.jpg",
+      "swatch": {
+        "bg": "#2d353b",
+        "fg": "#7fbbb3"
+      }
+    },
+    {
+      "id": "omarchy-flexoki-light",
+      "label": "Flexoki Light",
+      "mode": "light",
+      "wallpaper": "/omarchy/flexoki-light.jpg",
+      "swatch": {
+        "bg": "#fffcf0",
+        "fg": "#205ea6"
+      }
+    },
+    {
+      "id": "omarchy-gruvbox",
+      "label": "Gruvbox",
+      "mode": "dark",
+      "wallpaper": "/omarchy/gruvbox.jpg",
+      "swatch": {
+        "bg": "#282828",
+        "fg": "#7daea3"
+      }
+    },
+    {
+      "id": "omarchy-hackerman",
+      "label": "Hackerman",
+      "mode": "dark",
+      "wallpaper": "/omarchy/hackerman.jpg",
+      "swatch": {
+        "bg": "#0b0c16",
+        "fg": "#82fb9c"
+      }
+    },
+    {
+      "id": "omarchy-jade-horse",
+      "label": "Jade Horse",
+      "mode": "dark",
+      "wallpaper": "/omarchy/jade-horse.jpg",
+      "swatch": {
+        "bg": "#142620",
+        "fg": "#96b7d0"
+      }
+    },
+    {
+      "id": "omarchy-kanagawa",
+      "label": "Kanagawa",
+      "mode": "dark",
+      "wallpaper": "/omarchy/kanagawa.jpg",
+      "swatch": {
+        "bg": "#1f1f28",
+        "fg": "#7e9cd8"
+      }
+    },
+    {
+      "id": "omarchy-last-horizon",
+      "label": "Last Horizon",
+      "mode": "dark",
+      "wallpaper": "/omarchy/last-horizon.jpg",
+      "swatch": {
+        "bg": "#0c0b0c",
+        "fg": "#b59790"
+      }
+    },
+    {
+      "id": "omarchy-lumon",
+      "label": "Lumon",
+      "mode": "dark",
+      "wallpaper": "/omarchy/lumon.jpg",
+      "swatch": {
+        "bg": "#16242d",
+        "fg": "#8bc9eb"
+      }
+    },
+    {
+      "id": "omarchy-lupine",
+      "label": "Lupine",
+      "mode": "light",
+      "wallpaper": "/omarchy/lupine.jpg",
+      "swatch": {
+        "bg": "#fafafa",
+        "fg": "#3264eb"
+      }
+    },
+    {
+      "id": "omarchy-matte-black",
+      "label": "Matte Black",
+      "mode": "dark",
+      "wallpaper": "/omarchy/matte-black.jpg",
+      "swatch": {
+        "bg": "#121212",
+        "fg": "#e68e0d"
+      }
+    },
+    {
+      "id": "omarchy-miasma",
+      "label": "Miasma",
+      "mode": "dark",
+      "wallpaper": "/omarchy/miasma.jpg",
+      "swatch": {
+        "bg": "#222222",
+        "fg": "#78824b"
+      }
+    },
+    {
+      "id": "omarchy-nord",
+      "label": "Nord",
+      "mode": "dark",
+      "wallpaper": "/omarchy/nord.jpg",
+      "swatch": {
+        "bg": "#2e3440",
+        "fg": "#81a1c1"
+      }
+    },
+    {
+      "id": "omarchy-retro-82",
+      "label": "Retro 82",
+      "mode": "dark",
+      "wallpaper": "/omarchy/retro-82.jpg",
+      "swatch": {
+        "bg": "#05182e",
+        "fg": "#faa968"
+      }
+    },
+    {
+      "id": "omarchy-ristretto",
+      "label": "Ristretto",
+      "mode": "dark",
+      "wallpaper": "/omarchy/ristretto.jpg",
+      "swatch": {
+        "bg": "#2c2525",
+        "fg": "#f38d70"
+      }
+    },
+    {
+      "id": "omarchy-rose-pine",
+      "label": "Rose Pine",
+      "mode": "light",
+      "wallpaper": "/omarchy/rose-pine.jpg",
+      "swatch": {
+        "bg": "#faf4ed",
+        "fg": "#56949f"
+      }
+    },
+    {
+      "id": "omarchy-solitude",
+      "label": "Solitude",
+      "mode": "dark",
+      "wallpaper": "/omarchy/solitude.jpg",
+      "swatch": {
+        "bg": "#101315",
+        "fg": "#798186"
+      }
+    },
+    {
+      "id": "omarchy-starship",
+      "label": "Starship",
+      "mode": "dark",
+      "wallpaper": "/omarchy/starship.jpg",
+      "swatch": {
+        "bg": "#1c1c1e",
+        "fg": "#8fb8de"
+      }
+    },
+    {
+      "id": "omarchy-tokyo-night",
+      "label": "Tokyo Night",
+      "mode": "dark",
+      "wallpaper": "/omarchy/tokyo-night.jpg",
+      "swatch": {
+        "bg": "#1a1b26",
+        "fg": "#7aa2f7"
+      }
+    },
+    {
+      "id": "omarchy-vantablack",
+      "label": "Vantablack",
+      "mode": "dark",
+      "wallpaper": "/omarchy/vantablack.jpg",
+      "swatch": {
+        "bg": "#000000",
+        "fg": "#8d8d8d"
+      }
+    },
+    {
+      "id": "omarchy-white",
+      "label": "White",
+      "mode": "light",
+      "wallpaper": "/omarchy/white.jpg",
+      "swatch": {
+        "bg": "#ffffff",
+        "fg": "#6e6e6e"
+      }
+    }
+  ],
+  "storageKey": "watchtower-theme-vars"
+}

@@ -1,0 +1,12 @@
+# Daily, with a spread so it never lands on the busiest minute of the host.
+# `Persistent=true` catches up after a reboot rather than skipping the day.
+[Unit]
+Description=Daily prune for hc-watchtower releases
+
+[Timer]
+OnCalendar=*-*-* 04:17:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

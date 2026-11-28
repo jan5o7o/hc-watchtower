@@ -1,0 +1,40 @@
+# The container fixture, on its own workflow and only by hand.
+#
+# It proves a clean install end to end (11 + 22 checks) by building three images,
+# which is why it is not on every push. It was a second job in `gates` until a
+# manual dispatch of the gate also ran it — and failed, because the fixture copies
+# `hc` from the machine running it (`dev/fleet/lib.sh`) and a runner has none.
+#
+# This workflow installs herdr-core first, which is the fixture's own
+# prerequisite, not the app's: the images need a static `herdr-core` to copy in.
+name: fleet fixture
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: fleet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fleet:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dev/fleet
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      # `lib.sh` looks for the binary at ~/.local/bin/herdr-core and will not
+      # download one itself, so the run installs it the same way a person does.
+      - name: install hc (the fixture's prerequisite, not the app's)
+        run: |
+          curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+          hc --version
+
+      - run: ./scenarios/01-fresh-boot.sh
+      - run: ./scenarios/02-clean-install.sh

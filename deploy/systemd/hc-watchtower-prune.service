@@ -1,0 +1,16 @@
+# The scheduled half of the release swap: retire release trees past the
+# retention window and hashed chunks no current build references. Assets are
+# kept for ASSET_TTL_DAYS after they stop being referenced, so a tab that
+# outlived the release still finds its own chunk.
+#
+# Template: replace <user>, <dir> and <prefix>.
+[Unit]
+Description=hc-watchtower — prune old releases and carried-forward chunks
+
+[Service]
+Type=oneshot
+User=<user>
+WorkingDirectory=<dir>
+ExecStart=<dir>/scripts/release.sh --prune --prefix <prefix> --keep 3 --asset-ttl 7
+Nice=10
+IOSchedulingClass=idle

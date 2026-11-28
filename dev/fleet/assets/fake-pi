@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+// A FAKE pi. Not pi. This is a fixture stub and it does nothing a coding agent
+// does: no model, no tools, no transcript file.
+//
+// Why it exists: the gateway, the board and the custodian all refuse to work
+// without a `pi` on PATH (`probePi` in server/fleet/hc.ts), and pulling a real
+// pi into a throwaway container would make this fixture depend on a model
+// provider and a login. So `pi` is a stub that answers `--version` the way the
+// probe asks, and otherwise stays alive so a terminal is "live" and attachable.
+//
+// It is deliberately a `#!/usr/bin/env node` script, because that is the shape
+// of the real thing and the reason node 22 is in these images: pi is a node
+// shim, and a machine with node missing from PATH answers
+// `/usr/bin/env: 'node': No such file or directory` — the failure
+// was measured on a Mac on 2026-11-17.
+const args = process.argv.slice(2);
+
+if (args.includes('--version') || args.includes('-v')) {
+  console.log('0.0.0-fixture');
+  process.exit(0);
+}
+
+// Anything a real pi would have read (--session-id, --append-system-prompt,
+// --print, --mode json) is ignored on purpose: a fixture that pretended to be a
+// model would be a fixture whose output nobody could trust.
+console.log('pi (fixture stub) — no model, no tools, no transcript. See dev/fleet/README.md');
+console.log(`  argv: ${JSON.stringify(args)}`);
+
+// Stay alive: a live terminal with nothing to read is exactly the state this
+// fixture needs to be able to show.
+setInterval(() => {}, 1 << 30);

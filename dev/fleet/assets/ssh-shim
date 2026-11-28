@@ -1,0 +1,19 @@
+#!/bin/bash
+# The ssh spy: /usr/bin/ssh, in front of the real binary (/usr/bin/ssh.real).
+#
+# The gateway's only ssh jobs are its own reads: `ssh -o BatchMode=yes <target>
+# python3 -c …` (files.ts, dirs.ts, transcript.ts). The reverse stream forward
+# that used to be spawned by absolute path (fleet/forward.ts) is retired, and
+# scenario 01 asserts that no `ssh -R` is spawned on a clean boot. If one ever
+# were, its connection failure would live for milliseconds — which a `ps` sample
+# can miss. Recording argv here, before the real ssh runs, makes the check
+# impossible to race.
+#
+# The log is append-only and never truncated by this script: a scenario reads it,
+# and truncating it would let a later attempt erase an earlier one.
+log="${FIXTURE_SSH_LOG:-/data/ssh-spy.log}"
+{
+  printf '%s cwd=%s argv=%s\n' "$(date -u +%FT%TZ)" "$PWD" "$*"
+} >>"$log" 2>/dev/null || true
+
+exec /usr/bin/ssh.real "$@"

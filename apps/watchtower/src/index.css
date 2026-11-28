@@ -1,0 +1,555 @@
+@import "tailwindcss";
+
+/* shadcn-style theme tokens used by SmoothUI components.
+   These are the light palette; `.dark` (below, from the registry) overrides them.
+   Nothing here picks a side by default — the app follows the device: `index.html`
+   has an inline bootstrap that adds `.dark` when nothing is saved and the system
+   asks for it, which is why a phone in dark mode does not flash white first. A
+   saved scheme from the picker overrides both. Measured: prefers-color-scheme dark
+   at 1280 gives html.dark, body oklch(0.148 0.004 264). */
+/* Omarchy's terminal font, for the easter-egg shelf only (see `lib/omarchy.ts`).
+   It is JetBrains Mono (OFL-1.1, Google Fonts), vendored as one 31 KB variable
+   woff2 of the latin subset: `--font-mono` points here only while an Omarchy theme
+   is applied, so the curated schemes keep the system mono every measured size in
+   this app was taken against. */
+@font-face {
+  font-family: 'JetBrains Mono Web';
+  src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The font picker's faces (`lib/fonts.ts`).
+
+   Seven files, one variable woff2 each, latin subset, 22–48 KB: Inter, Geist,
+   Source Sans 3 and Atkinson Hyperlegible for text; Fira Code, Source Code Pro and
+   Geist Mono for code (JetBrains Mono, above, is the fourth mono). All OFL-1.1,
+   downloaded from Google Fonts' static CDN and served from `public/fonts/`, so a
+   face is a file this host owns rather than a request to a third party at
+   runtime — the same rule the Omarchy wallpaper and font follow. A `@font-face`
+   is only fetched when a stack names it, so the app still ships one font by
+   default; the weight range is 400–700, the four weights this app actually uses
+   (`font-medium`, `font-semibold`, prose bold), in one file each. */
+@font-face {
+  font-family: 'Inter Web';
+  src: url('/fonts/inter-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Web';
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Sans 3 Web';
+  src: url('/fonts/source-sans-3-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Web';
+  src: url('/fonts/atkinson-hyperlegible-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fira Code Web';
+  src: url('/fonts/fira-code-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Code Pro Web';
+  src: url('/fonts/source-code-pro-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono Web';
+  src: url('/fonts/geist-mono-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --color-background: oklch(1 0 0);
+  --color-foreground: oklch(0.141 0.005 285.823);
+  --color-card: oklch(1 0 0);
+  --color-card-foreground: oklch(0.141 0.005 285.823);
+  --color-popover: oklch(1 0 0);
+  --color-popover-foreground: oklch(0.141 0.005 285.823);
+  --color-primary: oklch(0.21 0.006 285.885);
+  --color-primary-foreground: oklch(0.985 0 0);
+  --color-secondary: oklch(0.967 0.001 286.375);
+  --color-secondary-foreground: oklch(0.21 0.006 285.885);
+  --color-muted: oklch(0 0 0 / 0.045);
+  --color-muted-foreground: oklch(0.552 0.016 285.938);
+  --color-accent: oklch(0 0 0 / 0.055);
+  --color-accent-foreground: oklch(0.21 0.006 285.885);
+  --color-destructive: oklch(0.577 0.245 27.325);
+  --color-destructive-foreground: oklch(0.985 0 0);
+  --color-success: oklch(0.723 0.15 150.5);
+  --color-warning: oklch(0.769 0.143 70.08);
+  /* Orange — base09, the one slot between warning's yellow and destructive's
+     red. It exists as its own token for one state: a run that has *settled*.
+     Warning is yellow and already means "waiting" (a queued card, a starting
+     dot, a pending session), so painting a finished run the same colour made
+     the two states that matter most in a lane — going now, and stopped
+     waiting on a person — read as the same thing. */
+  --color-orange: oklch(0.72 0.17 50);
+  /* The binoculars mark. Its own token rather than `--color-brand`: the mark
+     follows the active palette (`lib/themes.ts` maps it to the scheme's magenta),
+     while the vendored smoothui components keep the fixed brand pink they were
+     copied with. This light value is the deeper pink for a reason — the old
+     brand-light (`oklch(0.78 0.15 352.53)`) measured 1.48:1 on white, so the mark
+     was a ghost in the app's own light mode; this one is 3.35:1. */
+  --color-mark: oklch(0.54 0.21 354.31);
+  /* The wordmark's light (`--color-beam`): the slab the lantern's window throws
+     across the word, and the field the lit letters are knocked out of. A gold
+     rather than the palette's yellow slot on *this* palette, because the app's
+     own surface is white and a light yellow is a light nobody can see (see
+     lib/themes.ts for the Base24 mapping, which is each scheme's base0A). */
+  --color-beam: oklch(0.74 0.15 78);
+  --color-border: oklch(0 0 0 / 0.09);
+  --color-input: oklch(0 0 0 / 0.12);
+  --color-ring: oklch(0.705 0.015 286.067);
+
+  --radius: 0.5rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+
+  /* The two typefaces, as the default the picker falls back to (`lib/fonts.ts`
+     carries the same two lists, because xterm needs a real family string rather
+     than a variable). Picking a font writes this variable inline on <html>, which
+     outranks this block; picking the system one removes the inline property and
+     lands back here. `--font-mono` is code, ids, counts and pills — not the
+     wordmark, whose geometry is measured px. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* smoothui tokens theme (registry: https://smoothui.dev/r/tokens.json) */
+  --color-brand: var(--brand, oklch(0.72 0.2 352.53));
+  --color-brand-light: var(--brand-light, oklch(0.78 0.15 352.53));
+  --color-brand-lighter: var(--brand-lighter, oklch(0.85 0.1 352.53));
+  --color-brand-secondary: var(--brand-secondary, oklch(0.66 0.21 354.31));
+  --color-amber: var(--amber);
+  --color-amber-fg: var(--amber-fg);
+  --color-amber-hover: var(--amber-hover);
+  --color-blue: var(--blue);
+  --color-blue-fg: var(--blue-fg);
+  --color-blue-hover: var(--blue-hover);
+  --color-green: var(--green);
+  --color-green-fg: var(--green-fg);
+  --color-green-hover: var(--green-hover);
+  --color-smooth-50: var(--smooth-50);
+  --color-smooth-100: var(--smooth-100);
+  --color-smooth-200: var(--smooth-200);
+  --color-smooth-300: var(--smooth-300);
+  --color-smooth-400: var(--smooth-400);
+  --color-smooth-500: var(--smooth-500);
+  --color-smooth-600: var(--smooth-600);
+  --color-smooth-700: var(--smooth-700);
+  --color-smooth-800: var(--smooth-800);
+  --color-smooth-900: var(--smooth-900);
+  --color-smooth-950: var(--smooth-950);
+  --color-smooth-1000: var(--smooth-1000);
+}
+
+
+/* Dark palette — overrides the light defaults from @theme when <html class="dark">.
+   Same token names, so every utility follows without a second class vocabulary. */
+.dark {
+  --color-background: oklch(0.148 0.004 264);
+  --color-foreground: oklch(0.965 0 0);
+  /* Washes and rules are translucent white; *surfaces* are opaque. That
+     distinction is load-bearing: card was translucent at first, which made the
+     session's file drawer see-through — a surface stops being a surface the
+     moment it has to hide the content behind it. So card stays a solid, just
+     barely lighter than the background, the way a card sits on a page. */
+  --color-card: oklch(0.186 0.004 266);
+  --color-card-foreground: oklch(0.965 0 0);
+  /* A popover floats over a card, so it stays opaque too. */
+  --color-popover: oklch(0.215 0.004 266);
+  --color-popover-foreground: oklch(0.965 0 0);
+  --color-primary: oklch(0.94 0 0);
+  --color-primary-foreground: oklch(0.2 0.004 264);
+  --color-secondary: oklch(1 0 0 / 0.06);
+  --color-secondary-foreground: oklch(0.965 0 0);
+  --color-muted: oklch(1 0 0 / 0.05);
+  --color-muted-foreground: oklch(0.68 0.008 264);
+  --color-accent: oklch(1 0 0 / 0.07);
+  --color-accent-foreground: oklch(0.965 0 0);
+  --color-destructive: oklch(0.66 0.19 22.216);
+  --color-destructive-foreground: oklch(0.98 0 0);
+  --color-success: oklch(0.7 0.15 162.48);
+  --color-warning: oklch(0.78 0.15 70.08);
+  --color-orange: oklch(0.77 0.17 52);
+  /* Unchanged from the mark's old `text-brand-light`: 7.74:1 on this background. */
+  --color-mark: oklch(0.78 0.15 352.53);
+  /* A lamp on a dark surface can be brighter than one on paper. */
+  --color-beam: oklch(0.87 0.16 92);
+  --color-border: oklch(1 0 0 / 0.1);
+  --color-input: oklch(1 0 0 / 0.14);
+  --color-ring: oklch(0.45 0.008 264);
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+  font-family: var(--font-sans);
+}
+
+/* One focus language for controls.
+
+The browser default is an `auto` outline whose colour varies by element and by
+engine: four different computed colours were measured on this app's buttons alone
+(rgb(113,113,123), rgb(9,9,11), rgb(0,95,204), rgb(24,24,27)), so the keyboard
+user met a different ring on every kind of control while only the fleet tree had
+a designed one. Inputs keep their own `focus:ring-1` and tree rows keep their
+box-shadow ring; everything else gets the ring token. */
+:where(button, a[href], summary):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* status colours reused by machine/session badges */
+.dot {
+  @apply inline-block h-2 w-2 shrink-0 rounded-full;
+}
+.dot-up { @apply bg-success; }
+.dot-starting { @apply bg-warning; }
+.dot-down { @apply bg-destructive; }
+.dot-unknown { @apply bg-muted-foreground; }
+
+/* a brain that throbs while the model is actually thinking */
+@keyframes watchtower-throb {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+.throb {
+  animation: watchtower-throb 1.1s ease-in-out infinite;
+}
+/* The wordmark's light: the lantern's window is the source; what it throws is a
+   triangle — the top half of a rectangle cut corner to corner — and the letters
+   inside it are reversed, like a film negative.
+
+   Three things make that true, and the third is the one this file cannot do
+   alone:
+
+   1. The slab is a solid `--color-beam` fill, opaque on purpose. A translucent
+      one would let the real letters show through the reversed ones, which is a
+      double image, not an inversion. The falloff along the beam is a *mask* for
+      the same reason: it fades the reversal and the light together, so a faded
+      letter is a half-reversed letter rather than a ghost of the real one.
+   2. The reversed copy of the word is painted in `--color-background` — the
+      page's own colour. So the lit letters read as knocked *out* of the light
+      (white on the app's light palette, near-black on the dark one), which is
+      the negative of `foreground` on `background`.
+   3. The copy has to land exactly on the real word, so `.wordmark-shine`
+      reproduces the link's own row: same px-1.5, same 16 px mark (a spacer), same
+      gap, same padding. The link carries the typography so both copies inherit
+      one set of numbers rather than two.
+
+   Geometry, in the link's 130 × 30.5 box (a 15 px word at its natural line
+   height, `py-1`), all of it measured in a real render rather than derived: the
+   mark's 16 px box is nudged up 2.1 px from centre, so the tower *stands* on the
+   word's baseline instead of hanging below it — its ink bottom is viewBox
+   y 489.9, i.e. 15.31 of its 16 px, and centring the box put that foot at y 22.56
+   in a word whose baseline is 20.4. So the box is at (6, 5.15) and the lantern's
+   panes are x 12.5–13.5 and 14.5–15.5, y 8.15–9.65. The word runs x 28–124: its
+   ascenders start at y 9.85, its x-height letters at 12.05, its baseline is
+   20.4, and the reversed copy lands exactly on it (same box, same baseline —
+   verified, not assumed).
+
+   The shape is fixed from first paint. It leaves the **right** pane (the source
+   edge is that pane's own box, so one window is solid gold and the other stays
+   dark — light leaves one window, not both), fans out to the word, and its
+   hypotenuse lands on the 'o' (x 88.8) where it meets the baseline; from there the
+   light keeps going as a band of full text height to the link's edge, so 'wer' is
+   lit too. The mark paints above this slab (z 30 over z 20), so the source edge is
+   otherwise hidden behind the tower. The animation is only the *intensity* of
+   that shape.
+
+   The fill is one flat intensity, deliberately: a gradient along the beam was
+   tried and it dims the reversal exactly where the triangle is widest, so the
+   settled picture stopped reading as half the word reversed and started reading
+   as a wash over it. What the eye is meant to find is the knock-out, so the light
+   that makes it is even.
+
+   Two ways to appear, one shape. The header's and the rail's own schedule is the
+   fade below — a single pass on the mount a login creates — the drawer's logo
+   takes that same single pass each time the sidebar is shown, and the login
+   screen instead drives the same light on and off from
+   `data-lit`, spelling "Sign in." in Morse (`components/Wordmark.tsx`,
+   `lib/morse.ts`). Everything here is the shape and the colour of one flash. */
+@keyframes watchtower-shine {
+  0%, 4% { opacity: 0; }
+  14% { opacity: 1; }
+  52% { opacity: 1; }
+  68%, 100% { opacity: 0; }
+}
+.wordmark-shine {
+  position: absolute;
+  /* The link's own box: an absolutely positioned child is placed against its
+     ancestor's padding box, which for this link (no border) is the outer box the
+     px above are measured from. The 6 px below is the link's `px-1.5`, repeated
+     because the row layout is repeated. */
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.375rem;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--color-beam);
+  color: var(--color-background);
+  opacity: 0;
+  /* Source: the right window. Hypotenuse to the 'o', then a band at the baseline. */
+  clip-path: polygon(14.5px 8.15px, 130px 8.15px, 130px 20.6px, 88.8px 20.6px, 14.5px 9.65px);
+  /* A 60 ms ramp rather than a hard cut, so the login's Morse dots (180 ms on,
+     180 ms off) read as a signal and not as a stutter. It is also what makes the
+     header's own fade land softly at both ends. */
+  transition: opacity 60ms linear;
+}
+/* The run: one fade cycle and that is all. Every logo in the app draws this one
+   class — the header, the rail, and the drawer — because a flourish that repeats
+   is a blink, and the point is a light being switched on once. Nothing replays it
+   but a fresh mount: the shell mounts once per login, and `MobileNav` re-keys its
+   `Wordmark` on every reveal so the drawer's logo plays its single pass each time
+   the navigation is shown. */
+.wordmark-shine-run {
+  animation: watchtower-shine 6s ease-in-out 1;
+}
+/* The login's lamp: on or off, as the Morse asks. */
+.wordmark-shine[data-lit='1'] {
+  opacity: 1;
+}
+/* Where the tower is: reserved, never painted — the mark draws itself, above this
+   slab, so the light comes out of its window instead of being laid over the roof. */
+.wordmark-shine-tower {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.wordmark-shine-word {
+  /* Inherits the link's size, weight and tracking: the point is that this is the
+     same word again, not a lookalike. */
+  color: inherit;
+}
+
+/* The composer's recording light: a red dot on the microphone while dictation is
+   listening. It pulses because "is it still on?" is the question a talker asks
+   between sentences, and a static dot answers it only once. */
+@keyframes watchtower-recording {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+.recording-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: watchtower-recording 1.4s ease-in-out infinite;
+}
+
+/* The same corner slot while a phrase is at the transcriber: the microphone is
+still on, but the dot's job is taken by the wait for the text. Geometry only —
+the glyph carries its own colour, so no background and no pulse. */
+.recording-spin {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+
+/* The terminal's key row, which scrolls sideways so it stays one 36px line.
+A scrollbar inside a 36px row is 8px of chrome over the keycaps, and it makes
+the row taller on desktop than on the phone it was measured for — so the bar is
+hidden and the row is dragged with a finger or scrolled with a wheel
+(`TerminalKeys` owns the drag, see `lib/keys.ts`). */
+.keys-scroll {
+  scrollbar-width: none;
+}
+.keys-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Reduced motion has to cover every infinite animation, not the first one found.
+Guarding only `.throb` left the progress sweep sweeping and Tailwind's spinners
+spinning for anyone who asked the system for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .throb { animation: none; opacity: 0.8; }
+  .progress-sweep { animation: none; }
+  .fade-in { animation: none; }
+  .animate-spin { animation: none; }
+  /* The light is decoration on every page, so it simply stays off: its base rule
+     is already `opacity: 0`, and `useMorseLight` checks this same query and never
+     lights the login's — this rule is the belt to the hook's braces, and it also
+     covers the run keyframes without naming them. */
+  .wordmark-shine { animation: none; opacity: 0; }
+  /* Still lit, just not pulsing: the dot is information, not decoration. */
+  .recording-dot { animation: none; }}
+
+/* indeterminate progress for a running turn */
+.progress-track {
+  background-color: color-mix(in oklab, var(--color-muted-foreground) 20%, transparent);
+}
+@keyframes watchtower-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.progress-sweep {
+  animation: watchtower-sweep 1.2s ease-in-out infinite;
+}
+@keyframes watchtower-fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-in { animation: watchtower-fade-in 0.18s ease-out; }
+
+/* A card that has just been listed. One pass of the brand colour on its border,
+   then back to the card's own hairline.
+
+   A keyframe rather than a class plus a transition, because the fade has to
+   survive the moment the highlight is taken off: a transition fires only while
+   the class it lives on is still there, and taking that class off is exactly the
+   change nobody wants animated. `from` alone is the whole trick — with no `to`,
+   the end of the pass is whatever border the card has: its hairline, the green a
+   card whose run is going wears (`runEdge`), or whatever its hover gives it if a
+   pointer is already on it.
+
+   The length is pinned to `NEW_CARD_MS` in `lib/board.ts`: the hook takes the
+   class off 100ms after the animation ends, never in the middle of it. */
+@keyframes card-added {
+  from { border-color: var(--color-brand); }
+}
+.card-added {
+  animation: card-added 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The highlight is information — "this is new" — so it stays; only the fade
+     goes. It is held at the brand colour and taken off whole. */
+  .card-added { animation: none; border-color: var(--color-brand); }
+}
+
+/* State-label ink.
+
+The raw state hue on its own /10 tint measured 2.13:1 at 10px (canvas-composited
+over the surface beneath), which made the app's most important word its least
+legible text. Mixing the hue 55% toward the foreground keeps the state reading as
+green/amber/red while clearing AA — and because both inputs are theme tokens, it
+holds under all 21 Base24 schemes rather than only the default. */
+.state-ink-running { color: color-mix(in oklab, var(--color-success) 55%, var(--color-foreground)); }
+.state-ink-pending { color: color-mix(in oklab, var(--color-warning) 55%, var(--color-foreground)); }
+.state-ink-failed { color: color-mix(in oklab, var(--color-destructive) 55%, var(--color-foreground)); }
+
+/* highlight.js token palette, written against this app's own theme tokens rather
+   than an imported hljs theme: those hardcode colours and would ignore the 21
+   Base24 schemes. Only tokens the theme layer overrides are used, so code follows
+   the rest of the UI when the theme changes. */
+.hljs-comment, .hljs-quote { color: var(--color-muted-foreground); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-section, .hljs-doctag, .hljs-name, .hljs-meta { color: var(--color-primary); }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attribute, .hljs-symbol, .hljs-bullet { color: var(--color-success); }
+.hljs-number, .hljs-built_in, .hljs-type, .hljs-selector-class, .hljs-selector-id { color: var(--color-warning); }
+.hljs-title, .hljs-title.function_, .hljs-title.class_ { color: var(--color-primary); font-weight: 600; }
+.hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-params, .hljs-property, .hljs-operator { color: var(--color-foreground); }
+.hljs-deletion { color: var(--color-destructive); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 600; }
+
+/* smoothui tokens — :root (verbatim from the registry item) */
+:root {
+  --amber: oklch(0.77 0.16 75);
+  --amber-fg: oklch(0.22 0 0);
+  --amber-hover: oklch(0.71 0.17 70);
+  --blue: oklch(0.62 0.19 256);
+  --blue-fg: #fff;
+  --blue-hover: oklch(0.56 0.2 256);
+  --green: oklch(0.7 0.17 152);
+  --green-fg: #fff;
+  --green-hover: oklch(0.64 0.18 152);
+  --smooth-50: oklch(0.99 0 0);
+  --smooth-100: oklch(0.972 0 0);
+  --smooth-200: oklch(0.945 0 0);
+  --smooth-300: oklch(0.91 0 0);
+  --smooth-400: oklch(0.865 0 0);
+  --smooth-500: oklch(0.81 0 0);
+  --smooth-600: oklch(0.74 0 0);
+  --smooth-700: oklch(0.66 0 0);
+  --smooth-800: oklch(0.56 0 0);
+  --smooth-900: oklch(0.47 0 0);
+  --smooth-950: oklch(0.36 0 0);
+  --smooth-1000: oklch(0.22 0 0);
+}
+
+/* smoothui tokens — .dark (verbatim from the registry item) */
+.dark {
+  --amber: oklch(0.8 0.15 75);
+  --amber-fg: oklch(0.2 0 0);
+  --amber-hover: oklch(0.85 0.14 72);
+  --blue: oklch(0.66 0.18 256);
+  --blue-fg: #fff;
+  --blue-hover: oklch(0.72 0.16 256);
+  --green: oklch(0.73 0.16 152);
+  --green-fg: oklch(0.2 0 0);
+  --green-hover: oklch(0.79 0.15 152);
+  --smooth-50: oklch(0.2 0 0);
+  --smooth-100: oklch(0.235 0 0);
+  --smooth-200: oklch(0.275 0 0);
+  --smooth-300: oklch(0.315 0 0);
+  --smooth-400: oklch(0.36 0 0);
+  --smooth-500: oklch(0.41 0 0);
+  --smooth-600: oklch(0.47 0 0);
+  --smooth-700: oklch(0.55 0 0);
+  --smooth-800: oklch(0.66 0 0);
+  --smooth-900: oklch(0.74 0 0);
+  --smooth-950: oklch(0.85 0 0);
+  --smooth-1000: oklch(0.96 0 0);
+}
+
+/* The site-wide header's one row height, stated once: the shell draws the header
+   with it and a phone chat panel starts *below* it (`top-[var(--site-header-h)]`)
+   rather than covering the trail and the navigation trigger. */
+:root {
+  --site-header-h: 53px;
+}
+
+/* The nav drawer is the vendored smoothui drawer, which is a *bottom* sheet:
+   `inset-x-0 bottom-0 mt-24 h-auto rounded-t-[10px]`. Its `side` prop only flips
+   vaul's drag direction, so a left panel needs the geometry stated here — an
+   override rather than an edit, because the vendored file may not be touched. */
+.nav-drawer {
+  top: 0;
+  bottom: 0;
+  right: auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin-top: 0;
+  border-top-width: 0;
+  border-radius: 0;
+}

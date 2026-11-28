@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en" data-theme="">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>hc-watchtower — a watchtower for a fleet of coding agents</title>
+    <meta
+      name="description"
+      content="Every machine herdr-core dials, every terminal on it, and the projects that give those terminals a reason to exist — from a phone, without a terminal."
+    />
+    <meta name="theme-color" content="#0b0b0c" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="./fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./site.css" />
+    <link rel="stylesheet" href="./themes.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="wrap bar-inner">
+        <a class="brand" href="./" aria-label="hc-watchtower">
+          <svg viewBox="0 0 512 512" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M256 32l-96 48h23v71h-32v50h30.945L155.36 440.244l-.653.477.522.72-4.175 37.566-.994 8.945 17.89 1.99.995-8.946L171.61 457h168.78l2.665 23.994.994 8.945 17.89-1.99-.995-8.944-4.174-37.567.523-.72-.654-.476L330.054 201H361v-50h-32V80h23l-96-48zm-48 64h32v48h-32V96zm64 0h32v48h-32V96zm-103 73h14v14h-14v-14zm32 0h14v14h-14v-14zm32 0h14v14h-14v-14zm32 0h14v14h-14v-14zm32 0h14v14h-14v-14zm32 0h14v14h-14v-14zm-113.328 32h80.656L256 236.848 215.672 201zm-16.65 9.283L240.33 247h-45.385l4.08-36.717zm113.955 0l4.08 36.717h-45.385l41.305-36.717zM192.945 265h31.383l-34.822 30.953 3.44-30.953zm58.477 0h9.156l51.75 46H199.672l51.75-46zm36.25 0h31.383l3.44 30.953L287.67 265zm-83.994 64h104.644L256 367.053 203.678 329zm-18.8 8.586L236.323 375h-55.6l4.157-37.414zm142.243 0L331.278 375h-55.6l51.444-37.414zM178.724 393h41.6l-45.26 32.914 3.66-32.914zm72.205 0h10.144l63.25 46H187.678l63.25-46zm40.75 0h41.6l3.658 32.914L291.678 393z"
+            />
+          </svg>
+          <span class="word">watchtower</span>
+        </a>
+        <span class="spacer"></span>
+        <div class="bar-right">
+          <button class="icon-btn" id="theme-btn" aria-haspopup="dialog" aria-expanded="false" title="theme">
+            <span id="theme-label">theme</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M12 3v18" />
+            </svg>
+          </button>
+          <a class="icon-btn" href="https://github.com/jan5o7o/hc-watchtower" title="source on GitHub">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.55v-2.1c-3.2.7-3.88-1.4-3.88-1.4-.53-1.35-1.3-1.71-1.3-1.71-1.06-.72.08-.7.08-.7 1.17.08 1.79 1.2 1.79 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.73-1.56-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .3.2.66.8.55A11.5 11.5 0 0 0 23.5 12A11.5 11.5 0 0 0 12 .5Z" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <div class="picker" id="picker" hidden role="dialog" aria-label="theme">
+      <div class="head"><span>theme</span><span id="picker-mode">default</span></div>
+      <div class="modes" id="picker-modes"></div>
+      <div class="grid">
+        <div class="col" id="picker-dark"><span class="colhead">dark</span></div>
+        <div class="col" id="picker-light"><span class="colhead">light</span></div>
+      </div>
+      <div class="divider" id="shelf-head" title="the label is the door">
+        <span>omarchy</span><span class="hint" id="shelf-hint">tap “theme” three times</span>
+      </div>
+      <div class="eggshelf" id="picker-hidden" hidden></div>
+    </div>
+
+    <main class="wrap">
+      <div class="hero">
+        <h1>A watchtower for a fleet of coding agents.</h1>
+        <p class="lede">
+          Every machine <a href="https://herdr.dev/core/">herdr-core</a> dials, every terminal on it,
+          and the projects that give those terminals a reason to exist — from a phone, without a
+          terminal. Two processes: a <strong>gateway</strong> (Bun, the API and this UI) and a
+          <strong>lens</strong> (the board, its own SQLite). The agents are
+          <a href="https://pi.dev">pi</a>, unchanged.
+        </p>
+        <div class="cta">
+          <a class="primary" href="#demo">Run the demo</a>
+          <a href="#install">Install it</a>
+          <a href="https://github.com/jan5o7o/hc-watchtower/tree/main/docs">Read the docs</a>
+        </div>
+      </div>
+
+      <figure class="shot">
+        <img
+          src="./assets/board.png"
+          width="1280"
+          height="860"
+          alt="The board: a Demo project with three cards — one proposed in the backlog, one running in doing with a live run pill, and one queued behind it showing `queued 1/1`."
+        />
+        <figcaption>
+          The demo's own board, not a mockup: three cards, one running on <code>machine-a</code>, one
+          queued behind it in the same checkout. Captured from
+          <code>./demo/demo.sh up</code>.
+        </figcaption>
+      </figure>
+
+      <section>
+        <h2>the board</h2>
+        <p class="kicker">
+          Five lanes, and a card's <em>run</em> is derived from <code>hc</code> on every read — never
+          stored, so “is this still going” cannot go stale. The only automatic move is the agent's
+          own claim (<code>HANDOFF: review</code>); <code>done</code> stays a person's verdict.
+          Two cards into one checkout do not collide — the second queues, or gets a worktree.
+        </p>
+
+        <div class="board">
+          <div class="lane">
+            <h3>backlog <span class="n">3</span></h3>
+            <div class="card"><span class="title">A card's run is derived, never stored</span><div class="row"><span class="pill plain">proposed</span></div></div>
+            <div class="card"><span class="title">Probe: the tree row's byte count</span><div class="row"><span class="pill plain">proposed</span></div></div>
+          </div>
+          <div class="lane">
+            <h3>ready <span class="n">2</span></h3>
+            <div class="card"><span class="title">Every machine name wears its colour</span><div class="row"><span class="pill plain">ready</span><span class="pill plain">npm test</span></div></div>
+            <div class="card"><span class="title">Bind the second pi session in a shared cwd</span><div class="row"><span class="pill plain">ready</span></div></div>
+          </div>
+          <div class="lane">
+            <h3>doing <span class="n">1</span> - queued <span class="n">1</span></h3>
+            <div class="card running"><span class="title">Queue: the line is the order, and a person sets it</span><div class="row"><span class="pill running"><span class="dot"></span>working</span><span class="pill plain">t9y</span></div></div>
+            <div class="card"><span class="title">Hover checks for the surfaces a card check cannot reach</span><div class="row"><span class="pill queued">queued 2/2</span></div></div>
+          </div>
+          <div class="lane">
+            <h3>review <span class="n">1</span></h3>
+            <div class="card"><span class="title">Stream extension: retire it</span><div class="row"><span class="pill review">review</span><span class="pill plain">claims done</span></div></div>
+          </div>
+          <div class="lane">
+            <h3>done <span class="n">85</span></h3>
+            <div class="card"><span class="title">Releases swap by renameat2, never rm -rf</span><div class="row"><span class="pill done">done</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="demo">
+        <h2>the 60-second look</h2>
+        <p class="kicker">
+          Two containers: the gateway and the lens, a real <code>hc</code> core, and a real machine
+          with sshd, python3, git, node and pi. Docker and <code>ssh-keygen</code> are the only
+          things you need — bun, <code>hc</code> and pi are installed inside. It copies no
+          credential unless you tell it to.
+        </p>
+        <div class="split">
+          <pre><span class="c"># clone, then</span>
+./demo/demo.sh up
+
+<span class="ok">== waiting for the gateway</span>
+   gateway answers on <span class="c">http://127.0.0.1:15270</span>
+<span class="ok">== seeding the board</span>
+   registered machine-a
+   created project Demo (1)
+   created card task_… (ready)</pre>
+          <pre><span class="c"># press start on the card</span>
+   <span class="ok">●</span> doing · working   <span class="c">t1 → machine-a:/work/demo-repo</span>
+   done test  <span class="c">cd /work/demo-repo &amp;&amp; npm test</span>
+
+<span class="c"># and when it stops talking</span>
+   review   <span class="c">the agent claimed it; done is yours</span></pre>
+        </div>
+      </section>
+
+      <section id="install">
+        <h2>the install</h2>
+        <p class="kicker">
+          One command, six questions with the right answer already typed in — press Enter. It prints
+          a plan and writes nothing until you confirm. For an agent: <code>--yes --single</code>,
+          non-interactive, and <code>docs/agent-setup.md</code> says where it must stop and ask you.
+        </p>
+        <div class="split">
+          <pre><span class="c"># a person</span>
+git clone &lt;repo&gt; ~/hc-watchtower &amp;&amp; cd ~/hc-watchtower
+bun install
+./install.sh
+
+<span class="c"># an agent, or CI</span>
+./install.sh <span class="ok">--yes --single</span>
+./install.sh <span class="ok">--yes --single --no-systemd</span>   <span class="c"># no sudo</span></pre>
+          <pre><span class="c"># the check that names the fault</span>
+./doctor.sh
+
+  <span class="ok">✓</span> bun 1.4.5
+  <span class="ok">✓</span> hc 0.1.21  (/usr/local/bin/hc)
+  <span class="ok">✓</span> pi 1.6.0  (it runs, not merely exists)
+  <span class="ok">✓</span> 3 machine(s) connected
+  <span class="warn">!</span> no registry — this host and nothing else
+<span class="ok">doctor: nothing broken</span></pre>
+        </div>
+      </section>
+
+      <section>
+        <h2>what it needs beyond hc</h2>
+        <p class="kicker">
+          This is the part that surprises people, so it is on the front page rather than in a
+          footnote.
+        </p>
+        <div class="cols">
+          <div class="card">
+            <h4>Two links per machine</h4>
+            <p>
+              <code>hc</code>'s own link runs terminals. The gateway's <em>own</em> ssh link reads
+              files, transcripts and folders. Neither implies the other — without the second you get
+              a live terminal with an empty chat.
+            </p>
+          </div>
+          <div class="card">
+            <h4>The lens is the truth</h4>
+            <p>
+              Projects, spaces, cards, runs: one SQLite file, loopback only, never proxied. The
+              gateway's own database is a cache and can be deleted. Back up the lens.
+            </p>
+          </div>
+          <div class="card">
+            <h4>One credential, no tenancy</h4>
+            <p>
+              Single operator. Whoever holds the password can start a process on any machine in the
+              fleet and type into its terminal — treat it like an ssh key, because it is one.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>read</h2>
+        <div class="cols">
+          <div class="card"><h4><a href="https://github.com/jan5o7o/hc-watchtower/blob/main/docs/getting-started.md">Getting started</a></h4><p>Ten minutes from a bare box to one chat session.</p></div>
+          <div class="card"><h4><a href="https://github.com/jan5o7o/hc-watchtower/blob/main/docs/coming-from-herdr.md">Coming from herdr</a></h4><p>Panes → terminals, profiles → machine names, plugin events → terminal status.</p></div>
+          <div class="card"><h4><a href="https://github.com/jan5o7o/hc-watchtower/blob/main/docs/tailscale.md">A machine at home, your phone</a></h4><p>The tailnet shape: the bind, `tailscale serve`, the origin rule that makes writes 403.</p></div>
+          <div class="card"><h4><a href="https://github.com/jan5o7o/hc-watchtower/blob/main/docs/machine-access.md">Machine access</a></h4><p>The second link, per machine, in five minutes.</p></div>
+          <div class="card"><h4><a href="https://github.com/jan5o7o/hc-watchtower/blob/main/docs/agent-setup.md">Agent setup</a></h4><p>One command, a definition of done, and the four things a person must do.</p></div>
+          <div class="card"><h4><a href="https://github.com/jan5o7o/hc-watchtower/blob/main/docs/glossary.md">Glossary</a></h4><p>Six nouns, including the four that mean different things elsewhere.</p></div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap row">
+        <span>Apache-2.0 · built on <a href="https://herdr.dev/core/">herdr-core</a> and <a href="https://pi.dev">pi</a></span>
+        <span class="mono" id="footer-theme">theme: watchtower</span>
+      </div>
+    </footer>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
