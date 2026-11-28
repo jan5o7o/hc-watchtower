@@ -14,7 +14,6 @@
 //   * the Omarchy shelf is **hidden**, and revealed by tapping the word “theme”
 //     three times. Twenty-three palettes is a shelf, not a menu.
 const STORAGE_KEY = 'watchtower-theme-vars';
-const SHELF_TAPS = 3;
 
 const root = document.documentElement;
 const button = document.getElementById('theme-btn');
@@ -136,26 +135,46 @@ function close() {
   button.setAttribute('aria-expanded', 'false');
 }
 
-// Three taps on the label opens the Omarchy shelf. The first tap still opens the
-// picker — the egg is *inside* it, so nobody has to know it exists to use themes.
-let taps = 0;
-let tapTimer;
-button.addEventListener('click', (event) => {
+// The Omarchy shelf is hidden, and revealed by tapping the word “theme” three
+// times — the same easter egg the app has, and the same rule: `lib/easterEgg.ts`
+// keeps a *sliding* window of 1500 ms, so three taps one second apart fire and two
+// taps plus a pause do not. A reset timer was the bug here: 900 ms is slower than
+// a person taps, so the gesture silently never fired.
+const EGG_TAPS = 3;
+const EGG_WINDOW_MS = 1500;
+let taps = [];
+
+function revealShelf() {
+  hiddenEl.hidden = false;
+  shelfHint.textContent = `${hidden.length} palettes — Omarchy's own`;
+  open();
+}
+
+function registerTap() {
+  const now = Date.now();
+  taps = [...taps.filter((at) => now - at < EGG_WINDOW_MS), now];
+  if (taps.length >= EGG_TAPS) {
+    taps = [];
+    revealShelf();
+  }
+}
+
+// The first tap still opens the picker — the egg lives *inside* it, so nobody has
+// to know it exists to use themes.
+button.addEventListener('click', () => {
   if (picker.hidden) open();
-  else if (event.detail > 0) {
-    // A double-tap inside the panel should not close it; only a deliberate
-    // second press on the button does.
-  }
-  taps += 1;
-  clearTimeout(tapTimer);
-  tapTimer = setTimeout(() => (taps = 0), 900);
-  if (taps >= SHELF_TAPS) {
-    taps = 0;
-    hiddenEl.hidden = false;
-    shelfHint.textContent = `${hidden.length} palettes — Omarchy's own`;
-    open();
-  }
+  registerTap();
 });
+
+// …and the shelf has a door with a handle: the “omarchy” heading is a button, so a
+// person who never guesses the gesture can still get there, and so can a keyboard.
+const shelfHead = document.getElementById('shelf-head');
+if (shelfHead) {
+  shelfHead.addEventListener('click', (event) => {
+    event.stopPropagation();
+    revealShelf();
+  });
+}
 
 document.addEventListener('click', (event) => {
   if (picker.hidden) return;
