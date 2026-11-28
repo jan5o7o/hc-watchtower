@@ -42,6 +42,14 @@ Mono, Atkinson Hyperlegible — SIL Open Font License 1.1. The licence text ship
 beside the files at
 [`apps/watchtower/public/fonts/OFL.txt`](./apps/watchtower/public/fonts/OFL.txt).
 
+**SO7O BRUT** (five cuts: Slab, Square, Condensed, Wide, Light) by Jan So7o —
+https://github.com/jan5o7o/so7o-brut. SIL Open Font License 1.1 with Reserved
+Font Name "So7o Brut". Vendored unmodified for the experimental page
+[`site/brut.html`](./site/brut.html), with the licence beside the files at
+[`site/fonts/so7o-brut/OFL.txt`](./site/fonts/so7o-brut/OFL.txt). No font is
+renamed, modified, or sold; the typeface's own site (MIT) is not copied —
+`brut.html` has its own stylesheet.
+
 ## Vendored UI components
 
 [`apps/watchtower/src/components/ui/`](./apps/watchtower/src/components/ui/)`*`
