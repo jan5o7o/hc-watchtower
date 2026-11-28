@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>hc-watchtower — a watchtower for a fleet of coding agents</title>
+    <title>hc-watchtower — a watchtower for your projects</title>
     <meta
       name="description"
-      content="Every machine herdr-core dials, every terminal on it, and the projects that give those terminals a reason to exist — from a phone, without a terminal."
+      content="A project has outgrown one machine: a web app on a Linux box, an iOS app on a Mac. Git knows the code; watchtower knows what is running where."
     />
     <meta name="theme-color" content="#0b0b0c" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
@@ -79,13 +79,12 @@
 
     <main class="wrap">
       <div class="hero">
-        <h1>A watchtower for a fleet of pi coding agents, managed by herdr-core.</h1>
+        <h1>A watchtower for your projects — pi builds them on whichever machines <span class="nb">herdr-core</span> dials.</h1>
         <p class="lede">
-          Every machine <a href="https://herdr.dev/core/">herdr-core</a> dials, every terminal on it,
-          and the projects that give those terminals a reason to exist — from a phone, without a
-          terminal. Two processes: a <strong>gateway</strong> (Bun, the API and this UI) and a
-          <strong>lens</strong> (the board, its own SQLite). The agents are
-          <a href="https://pi.dev">pi</a>, unchanged.
+          A project has outgrown the machine it started on. The web app lives on a Linux box; the iOS
+          app needs a Mac. Git knows the code in both places, and nothing knows what is running where.
+          Watchtower does: one board, one card per piece of work, and a real terminal behind each card
+          on whichever machine can take it.
         </p>
         <div class="cta">
           <a class="primary" href="#demo">Run the demo</a>
@@ -217,8 +216,10 @@ bun install
           <div class="card">
             <h4>The lens is the truth</h4>
             <p>
-              Projects, spaces, cards, runs: one SQLite file, loopback only, never proxied. The
-              gateway's own database is a cache and can be deleted. Back up the lens.
+              Two processes: a <strong>gateway</strong> (Bun — the API and this UI) and a
+              <strong>lens</strong> (the board, its own SQLite). Projects, spaces, cards, runs: one
+              SQLite file, loopback only, never proxied. The gateway's own database is a cache and
+              can be deleted. Back up the lens.
             </p>
           </div>
           <div class="card">
