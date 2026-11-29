@@ -13,14 +13,15 @@ This file is about the shape and the reasons behind it. What to install is
                           ├── hc        one core owns every machine and terminal
                           ├── ssh       the gateway's own link, for reads
                           ├── sqlite    a cache of hc, plus this process's own rows
-                          └── HTTP ───► store        Bun, 127.0.0.1:5281
+                          └── function ► store        packages/store, same process
                                         projects, spaces, cards, runs
 ```
 
-The gateway and the store are both Bun processes with **no runtime npm
-dependencies**, and neither one imports the other. Everything between them is
-JSON over HTTP, so the store can be restarted, replaced or moved without anyone
-touching the gateway's code.
+The store has **no runtime npm dependencies**, and the gateway imports it: by
+default there is one process, and the board is a function call away rather than a
+port. A host with several gateways (a stage instance beside prod) can still run one
+store as its own service, and then everything between them is JSON over HTTP — the
+gateway's transport is the only thing that changes, not the routes.
 
 ## What each process owns
 
@@ -90,7 +91,7 @@ answered 500 until the dropped tables and columns were restored. Tests point
 ## The one read that joins them
 
 `GET /api/board?project=<id>` is not a forward. It is the single place where the
-two processes and hc are all read for one answer:
+the store and hc are both read for one answer:
 
 ```
 cards        the store        GET /tasks?project=…

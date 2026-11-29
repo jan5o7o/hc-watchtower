@@ -1,6 +1,6 @@
 # Configuration
 
-Every environment variable the two processes read, with its default, what it does,
+Every environment variable this process reads, with its default, what it does,
 and what breaks when it is wrong — then the two things that are *not* environment
 variables and never will be: the machine registry file and the prompts table. The
 gateway and the store are separate processes with separate variables, and the two
@@ -66,7 +66,8 @@ terminal, and edit the prompts sent to those agents. Treat it like an ssh key.
 
 | variable | default | what it does | when it is wrong |
 |---|---|---|---|
-| `WATCHTOWER_STORE_URL` | `http://127.0.0.1:5281` | where the store is. Read per request, so an unset value is not a boot decision | every `/api/projects*` and `/api/tasks*` route answers `502 store_unreachable`; the rest of the app keeps working |
+| `WATCHTOWER_STORE` | `embedded` | where the board lives: `embedded` in this process, or `standalone` in a service of its own | `standalone` without a reachable store answers `502 store_unreachable` on every project route; the rest of the app keeps working |
+| `WATCHTOWER_STORE_URL` | `http://127.0.0.1:5281` | where the standalone store is. Ignored when embedded | only read in `standalone` mode |
 | `WATCHTOWER_STORE_TOKEN` | unset | bearer token attached to every forward — the shared secret of a split-host install | required on both sides when the store is not on loopback, or the store refuses to start |
 
 A contract mismatch is a third answer, not a broken store:
@@ -132,7 +133,8 @@ lever on a live agent.
 | variable | default | what it does | when it is wrong |
 |---|---|---|---|
 | `WATCHTOWER_STORE_HOST` | `127.0.0.1` | the store's bind address | a non-loopback value with no `WATCHTOWER_STORE_TOKEN` is a **refusal to start**, with the reason printed |
-| `WATCHTOWER_STORE_PORT` | `5281` | its port | anything but an integer 0–65535 throws at boot; a different port means the gateway's `WATCHTOWER_STORE_URL` no longer matches |
+| `WATCHTOWER_STORE_DB` | `$WATCHTOWER_DATA/store.sqlite` | the board's own SQLite file, when embedded | the store never writes outside it |
+| `WATCHTOWER_STORE_PORT` | `5281` | the standalone store's port | anything but an integer 0–65535 throws at boot; a different port means the gateway's `WATCHTOWER_STORE_URL` no longer matches |
 | `WATCHTOWER_STORE_DB` | `./data/watchtower.sqlite`, relative to `packages/store` | the board's SQLite: projects, spaces, cards, runs. **The only copy of the truth** | pointing it at a new path boots an empty board and orphans the old file — back this up before any upgrade |
 | `WATCHTOWER_STORE_TOKEN` | unset | the shared secret, compared in constant time; the gateway sends it as `Authorization: Bearer …` | set on one process only: every forward answers 401 |
 

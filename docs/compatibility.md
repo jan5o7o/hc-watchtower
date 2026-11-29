@@ -65,7 +65,7 @@ regex matched **nothing** — a panel that renders empty rather than wrong.
 | hc | `GET /api/health` → `hc` | `{ok, version, status}` from `hc server status --json`, where `status` is one line of pid and live/finished counts. **Reported, never compared** |
 | pi, this host | `GET /api/health` → `pi` | `{ok, path, version, error, reason, machine}`, with three reasons kept apart: `missing`, `broken` (the file is there and does not run — the `#!/usr/bin/env node` shim with no node on the login PATH), `unreachable` (could not ask, which is not the same fact) |
 | pi, every machine | `GET /api/pi/audit` | per machine: `piPath`, `version`, and the `pi-agents` extension, as `present` / `absent` / `missing` / `unreachable` |
-| the store | `GET /health` on `:5281`, and the gateway's boot log | `contract`, project and run counts. The gateway logs `contract 4` or a `CONTRACT MISMATCH` line; every card read validates shape and answers `502 contract_mismatch` with `expected`/`got` |
+| the store | the gateway's boot log (`store    embedded at …`), or `GET /health` on `:5281` in standalone mode | `contract`, project and run counts. The gateway logs `contract 4` or a `CONTRACT MISMATCH` line; every card read validates shape and answers `502 contract_mismatch` with `expected`/`got` |
 | everything at once | `./doctor.sh` | Bun and Node versions, `hc --version`, each machine's core state, its ssh link, its `python3`, its `pi` through the login shell, the bind, the data dir, the store's contract and the port |
 
 Two honest gaps in the reporting: there is no Bun or Node version anywhere in the

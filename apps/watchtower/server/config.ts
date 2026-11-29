@@ -72,6 +72,27 @@ export function storeToken(): string | null {
  * Read per request, not at boot: it is optional, and an unset value must not be
  * a boot-time decision (dev runs without one and reads a loopback store).
  */
+/**
+ * Where the board lives: in this process, or in the service beside it.
+ *
+ * `embedded` is the default and the shape this repo ships: the gateway loads the
+ * store's handler and calls it, so the board costs no port, no unit and no
+ * second process. `standalone` is the shape a host with more than one gateway
+ * needs — a prod instance and a stage instance share one board by sharing one
+ * store — and it is what every version before this one ran.
+ */
+export const STORE_MODE: 'embedded' | 'standalone' =
+  process.env.WATCHTOWER_STORE?.trim() === 'standalone' ? 'standalone' : 'embedded';
+
+/**
+ * The store's database, when the store is embedded.
+ *
+ * Under `WATCHTOWER_DATA` so an instance is still one directory; `WATCHTOWER_STORE_DB`
+ * still wins for anyone who keeps the file elsewhere. Only read in embedded mode —
+ * a standalone store reads the path from its own environment.
+ */
+export const STORE_DB = process.env.WATCHTOWER_STORE_DB?.trim() || join(DATA_DIR, 'store.sqlite');
+
 export function storeBase(): string {
   return (process.env.WATCHTOWER_STORE_URL?.trim() || 'http://127.0.0.1:5281').replace(/\/+$/, '');
 }

@@ -37,8 +37,8 @@ Placeholders: `you`, `/home/you`, `machine-a`, `gateway.example.com`.
 | `/api/health` `pi.reason: "unreachable"` | `hc` could not ask the machine — a different fact | `hc machine ls --json` |
 | session create answers `spawn_failed` | pi absent, or the cwd does not exist there | `hc ls --all --json` |
 | start a card: `409 checkout_busy` | another run holds that directory | the card's own message names the holder |
-| `/api/projects` `502 store_unreachable` | the store is down or `WATCHTOWER_STORE_URL` is wrong | `curl -fsS http://127.0.0.1:5281/health` |
-| card reads `502 contract_mismatch` | gateway and store from different builds | `curl -fsS http://127.0.0.1:5281/health` |
+| `/api/projects` `502 store_unreachable` | `WATCHTOWER_STORE=standalone` and the store service is down, or `WATCHTOWER_STORE_URL` is wrong | `curl -fsS http://127.0.0.1:5281/health`, or run embedded |
+| card reads `502 contract_mismatch` | standalone mode, gateway and store from different builds | `curl -fsS http://127.0.0.1:5281/health` |
 | status pills blank, `finished 24m` never appears | `hc` older than 0.1.17, or its `status` shape changed again | `hc --version` |
 | a machine lists terminals but cannot be started on | it is dialed by `hc` and absent from `machines.json` | the machine card says `register me` |
 | the process exits at boot | empty registry, auth off on a reachable bind, short `AUTH_SECRET` | `sudo journalctl -u hc-watchtower -n 20` |
@@ -317,10 +317,15 @@ that says so.
 
 ### 3.1 `502 store_unreachable`
 
-**What it means.** The gateway is up and the store is not, or `WATCHTOWER_STORE_URL`
-points somewhere with nothing behind it. The gateway starts anyway, and this is a
-per-request 502 rather than a boot failure: every route that does not read a card
-works without the store. Sessions, terminals, chat and the fleet are unaffected.
+**What it means.** `WATCHTOWER_STORE=standalone` and the store service is not up, or
+`WATCHTOWER_STORE_URL` points somewhere with nothing behind it. The gateway starts
+anyway, and this is a per-request 502 rather than a boot failure: every route that
+does not read a card works without the store. Sessions, terminals, chat and the
+fleet are unaffected.
+
+**The simpler answer:** drop `WATCHTOWER_STORE=standalone` from the env file and
+restart. The board is then embedded in the gateway, and there is no service to be
+down.
 
 **Confirm.**
 

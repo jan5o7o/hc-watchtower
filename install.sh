@@ -5,7 +5,7 @@
 #   ./install.sh --dry-run       # ask, print every change, touch nothing
 #   ./install.sh --yes           # no questions: flags, environment, then the defaults
 #   ./install.sh --no-systemd    # write the env file and print how to run it by hand
-#   ./install.sh --store-only     # just the store (one per host; every gateway shares it)
+#   ./install.sh --store-only     # just the store, as its own service (one per host; every gateway shares it)
 #
 #   --prefix DIR   where the release lives        [~/apps/hc-watchtower]
 #   --data DIR     where its state lives          [~/.local/share/watchtower]
@@ -13,7 +13,7 @@
 #   --bind ADDR    the address it binds           [127.0.0.1]
 #   --auth         always require a password      (default: only when not loopback)
 #   --no-auth      never require one              (refused off loopback, by the app)
-#   --no-store      do not install the store on this host
+#   --no-store      the board lives in the gateway (the default for a single host)
 #   --single       this host is the whole fleet: no registry file written (default with --yes)
 #   --fleet        start the registry from deploy/machines.example.json
 #
@@ -48,7 +48,7 @@ WATCHTOWER_STORE_SERVICE=${WATCHTOWER_STORE_SERVICE:-@watchtower/store}
 DRY=0
 SYSTEMD=1
 GATEWAY=1
-STORE=1
+STORE=0   # the board is embedded by default; a store unit is the opt-in shape
 YES=0
 AUTH=            # empty = decide from the bind address
 PREFIX_GIVEN=0; DATA_GIVEN=0; PORT_GIVEN=0; HOST_GIVEN=0
@@ -328,15 +328,21 @@ if [ "$GATEWAY" -eq 1 ]; then
     [ "$RUNHOW" = 1 ] && SYSTEMD=1 || SYSTEMD=0
   fi
 
-  if [ "$STORE" -eq 1 ] && [ "$STORE_GIVEN" -eq 0 ]; then
-    if curl -fsS --max-time 3 http://127.0.0.1:5281/health >/dev/null 2>&1; then
-      STORE=0
-      say "a store already answers on :5281 — this host has one, sharing it"
-    else
-      ask_yes WANT_STORE "Install the store too? (the board — one per host, every gateway shares it)" y
+  # One host, one gateway: the board runs inside it, and nothing else is installed.
+  # A store *service* is for a host with several gateways (prod beside stage), where
+  # one board has to be shared — that is the only reason it exists.
+  STORE_EXISTING=0
+  if curl -fsS --max-time 3 http://127.0.0.1:5281/health >/dev/null 2>&1; then
+    STORE_EXISTING=1
+    say "a store already answers on :5281 — this host shares one board"
+  fi
+  if [ "$STORE" -eq 1 ] && [ "$STORE_GIVEN" -eq 0 ] && [ "$STORE_EXISTING" -eq 0 ]; then
+    if [ "$INTERACTIVE" -eq 1 ]; then
+      ask_yes WANT_STORE "Share one board with several gateways on this host? (installs the store as its own service)" n
       [ "$WANT_STORE" = y ] || STORE=0
     fi
   fi
+  [ "$STORE_EXISTING" -eq 1 ] && STORE=0
 
   if [ -z "$FLEET" ]; then
     if [ "$INTERACTIVE" -eq 1 ]; then
@@ -362,7 +368,7 @@ if [ "$GATEWAY" -eq 1 ]; then
   else
     say "runs      by hand (the line to run it is printed at the end)"
   fi
-  [ "$STORE" -eq 1 ] && say "store      install on this host (127.0.0.1:5281)" || say "store      use the one already on this host"
+  [ "$STORE" -eq 1 ] && say "store      install as its own service (127.0.0.1:5281)" || say "store      embedded in the gateway (one process)" || say "store      use the one already on this host"
   [ "$FLEET" -eq 0 ] && say "machines  this host only (the gateway derives it; no registry written)" || say "machines  start from deploy/machines.example.json — edit it before adding machines"
   say "build     bun install (if needed) + bun run build"
 
@@ -447,7 +453,13 @@ if [ "$SYSTEMD" -eq 1 ]; then
         printf 'HOST=%s\n' "${HOST:-127.0.0.1}"
         printf 'WATCHTOWER_DATA=%s\n' "$DATA"
         printf 'WATCHTOWER_MACHINES=%s\n' "$DATA/machines.json"
-        printf 'WATCHTOWER_STORE_URL=http://127.0.0.1:5281\n'
+        if [ "$STORE_EXISTING" -eq 1 ]; then
+          # The board is a service that was here before this gateway: keep using it,
+          # so the projects already on this host do not look lost.
+          printf 'WATCHTOWER_STORE=standalone\nWATCHTOWER_STORE_URL=http://127.0.0.1:5281\n'
+        else
+          printf '# the board is embedded in this process; WATCHTOWER_STORE_DB overrides %s/store.sqlite\n' "$DATA"
+        fi
       } | $SUDO tee "$ENVFILE" >/dev/null
       say "wrote $ENVFILE (mode 600)"
     fi

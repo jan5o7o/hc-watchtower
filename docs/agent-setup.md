@@ -22,7 +22,7 @@ fleet:
 | `--yes` | no prompts, ever | without it the script waits on a terminal, and inside an interactive session that is a **hang**, not an error |
 | `--single` | writes no `machines.json` | the default registry is `deploy/machines.example.json`, whose placeholder machines make the doctor report problems that cannot be fixed. `--single` is implied by `--yes`; be explicit anyway |
 | `--no-systemd` | no unit, no `/etc`, **no sudo** | use it when `sudo -n true` fails. You get the run line instead of a service |
-| `--no-orchestrator` | skip the store | only when `curl -s localhost:5281/health` already answers |
+| `--no-store` | embed the board in the gateway (the default) | — |
 | `--port N` | the port | default 5270, or the next free one it finds |
 
 Useful variants:
