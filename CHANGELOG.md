@@ -45,6 +45,23 @@ it moved from `apps/` to `packages/`.
 It was a literal, making five places to bump and one to forget. It now reads the
 `package.json` beside `server/`, which exists in both the repo and a release.
 
+### `/api/health` says which build, and the shell draws it
+
+`version` cannot tell two builds of `0.1.1` apart. Health now carries `build`
+(`commit` from `.release-id`, `releasedAt`), `store` (`mode` and `port`), and, on a
+direct request only, `db.path` — so "which instance am I looking at" is answerable
+from the route rather than from the process list. The header draws the short commit
+next to the instance badge, with the full id and release time in the tooltip, and
+draws nothing when `build` is null, which is what a plain checkout reports.
+
+### `WATCHTOWER_STORE_OWN=1`, for a deliberate second board
+
+The embedded-board guard refuses to boot when anything already answers on `:5281`,
+because two writers on one SQLite file is corruption shaped like a bug. It fired on
+hosts that legitimately run a second instance beside the shared store, where the port
+cannot tell a mistake from an intention. `WATCHTOWER_STORE_OWN=1` is that
+acknowledgement: the accident the guard exists for does not set it.
+
 ## 0.1.0
 
 The first release: the gateway (Bun, the API and the SPA), the board (projects,
