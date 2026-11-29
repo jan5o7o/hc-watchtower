@@ -10,7 +10,7 @@
 Then open **http://127.0.0.1:15270**.
 
 > **This is a demo, not the install.** A real watchtower is `./install.sh` on a
-> machine you own, with your own `hc` core, your own machines and your own lens —
+> machine you own, with your own `hc` core, your own machines and your own board —
 > [`docs/getting-started.md`](../docs/getting-started.md). This exists so you can
 > click the app without installing bun, node, hc or pi first, and so a reviewer can
 > see a card actually run.
@@ -19,7 +19,7 @@ Then open **http://127.0.0.1:15270**.
 
 | | |
 |---|---|
-| **real** | the gateway and the lens, from this repository, built in the image<br>a real `hc` core, installed in the image from herdr's own installer<br>a real machine (`machine-a`) with real `sshd`, `python3`, `git`, node and **real `pi`**<br>a real session: pressing start spawns pi in `/work/demo-repo` and the pill follows it |
+| **real** | the gateway, with the store embedded, from this repository, built in the image<br>a real `hc` core, installed in the image from herdr's own installer<br>a real machine (`machine-a`) with real `sshd`, `python3`, `git`, node and **real `pi`**<br>a real session: pressing start spawns pi in `/work/demo-repo` and the pill follows it |
 | **not real** | the ssh keys — a throwaway pair in `demo/.keys/`, generated on first `up` and gitignored<br>the "fleet" — it is a container on this compose network<br>the repo — `/work/demo-repo` is a local git repo in the image, not a GitHub clone |
 
 The only things it asks of you are **docker** (with the compose plugin) and
@@ -72,11 +72,11 @@ provider login looks like; `up` says so twice rather than leaving you to guess.
 ## What `up` does
 
 1. **stages** `demo/.context` — the repo source and the demo's assets (no binaries: those are installed in the image);
-2. **builds** two images: `host` (gateway + lens) and `machine-a` (sshd, python3,
+2. **builds** two images: `host` (gateway, store inside it) and `machine-a` (sshd, python3,
    node, git, pi, and the `/work/demo-repo` checkout);
 3. **starts** them — the host entrypoint fixes `localhost`, installs the
    throwaway key, runs `hc machine add machine-a` (the *core's* link), builds the
-   SPA, starts the lens, then the gateway;
+   SPA, then the gateway — one process, with its own board in `/data/store`;
 4. **seeds the board** through the gateway's own API: registers `machine-a`
    (which writes the registry, the cache and the board's row), creates the project
    *Demo*, attaches the space `machine-a:/work/demo-repo`, and puts one ready card
@@ -103,7 +103,7 @@ Seeding is idempotent, so `up` on a running demo changes nothing.
 ## Where its state lives
 
 A named volume, `hc-watchtower-demo_demo-data`, holding the gateway cache
-(`/data/watchtower`) and the lens (`/data/lens`). `demo.sh down` deletes it, and
+(`/data/watchtower`) and the board (`/data/store`). `demo.sh down` deletes it, and
 because `name:` is pinned in `compose.yml` it can only ever delete this demo's.
 Nothing is bind-mounted from the repository, so a build inside a container can
 never write into your checkout.

@@ -186,15 +186,19 @@ else.
 
 - **One hc core per user.** A terminal started from any gateway on the host is a
   real terminal in the same fleet, because it is the same core.
-- **One store per host**, installed once by `deploy/store/install.sh`, which is
-  idempotent and never starts a second one. A second writer would be a second
-  source of truth, so the installer verifies `<host>:5281/health` after it lands
-  and fails when the service does not answer.
+- **One board, in whichever shape the host needs.** Embedded, which is the default,
+  it is a function in the gateway: every gateway keeps its own board and its own
+  SQLite file. Shared, it is one service on `:5281`, installed once by
+  `deploy/store/install.sh`, which is idempotent and never starts a second one —
+  the installer verifies `<host>:5281/health` after it lands and fails when the
+  service does not answer, because a second writer would be a second source of
+  truth.
 - **Several gateways per host**, each with its own `WATCHTOWER_DATA`, its own port
-  and its own session table. That is what makes an evaluation build a third view
-  of the same board rather than a sandbox: cards are real, but a run started by
-  another instance is a terminal here with no row behind it, so the pill works and
-  the hand-off does not.
+  and its own session table. On a shared board that makes an evaluation build a
+  third view of the same cards rather than a sandbox: a run started by another
+  instance is a terminal here with no row behind it, so the pill works and the
+  hand-off does not. Embedded, the same second gateway is a sandbox with its own
+  board, which is what `WATCHTOWER_STORE_OWN=1` acknowledges.
 
 ## Going deeper
 
