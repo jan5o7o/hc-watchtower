@@ -68,6 +68,7 @@ terminal, and edit the prompts sent to those agents. Treat it like an ssh key.
 |---|---|---|---|
 | `WATCHTOWER_STORE` | `embedded` | where the board lives: `embedded` in this process, or `standalone` in a service of its own | `standalone` without a reachable store answers `502 store_unreachable` on every project route; the rest of the app keeps working |
 | `WATCHTOWER_STORE_URL` | `http://127.0.0.1:5281` | where the standalone store is. Ignored when embedded | only read in `standalone` mode |
+| `WATCHTOWER_STORE_OWN` | unset | `1` says this embedded board is deliberately its own, so a store already answering on `:5281` is not an error | without it, an embedded gateway that finds `:5281` busy **refuses to boot** rather than risk two writers on one board. That refusal is upgrade protection, not a bug |
 | `WATCHTOWER_STORE_TOKEN` | unset | bearer token attached to every forward — the shared secret of a split-host install | required on both sides when the store is not on loopback, or the store refuses to start |
 
 A contract mismatch is a third answer, not a broken store:
