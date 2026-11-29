@@ -231,6 +231,25 @@ function hcStatus(): { ok: boolean; version?: string; socket?: string; status?: 
  */
 const CONTRACT_VERSION = 4;
 
+/**
+ * The version this build is, read from the package.json beside `server/`.
+ *
+ * It used to be a literal here, which made five places to bump for one release
+ * (four package.json files and this line) and one of them always forgotten. Both
+ * layouts have the file next to the code: `apps/watchtower/package.json` in the
+ * repo, `<prefix>/package.json` in a release. A parse failure is not worth a crash
+ * on a health route, so it degrades to `unknown` — which is a version nobody ships
+ * by accident.
+ */
+const VERSION = (() => {
+  try {
+    return (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string })
+      .version ?? 'unknown';
+  } catch {
+    return 'unknown';
+  }
+})();
+
 /** One `GET /health` at boot: log the store's contract, warn loudly on drift. */
 /**
  * Refuse to start a gateway the network can reach without a password.
@@ -2159,7 +2178,7 @@ const server = Bun.serve({
       return json({
         ok: true,
         service: 'hc-watchtower',
-        version: '0.1.0',
+        version: VERSION,
         // Which of this host's gateways answered — `null` on the fleet's own, and
         // the shell's only way to say "you are on a worktree build"
         // (`WATCHTOWER_INSTANCE`, `server/instance.ts`).
