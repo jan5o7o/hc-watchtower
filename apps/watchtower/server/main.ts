@@ -319,6 +319,17 @@ function bindIsAllowed(): boolean {
  * its database is a startup failure — the failure this arrangement exists to make
  * loud instead of a `502` on the first request that touches a project.
  */
+/**
+ * Does this instance deliberately keep its own board?
+ *
+ * Only meaningful when the board is embedded and something already answers on the
+ * store port: the demo and a second instance on a busy host set it, the accident the
+ * guard exists for does not.
+ */
+function storeOwnsItsBoard(): boolean {
+  return process.env.WATCHTOWER_STORE_OWN?.trim() === '1';
+}
+
 async function startEmbeddedStore(): Promise<void> {
   if (STORE_MODE !== 'embedded') return;
   // An old `hc-watchtower-store.service` still running is a second writer on one
@@ -326,11 +337,16 @@ async function startEmbeddedStore(): Promise<void> {
   const busy = await fetch('http://127.0.0.1:5281/health', { signal: AbortSignal.timeout(600) })
     .then((res) => res.ok)
     .catch(() => false);
-  if (busy) {
+  // The check catches the accident — an upgrade that embedded the board while the
+  // old service kept running. A second *deliberate* instance on the same host is a
+  // different thing, and the port cannot tell them apart, so the operator says so
+  // once: `WATCHTOWER_STORE_OWN=1` means "this board is its own, not the service".
+  if (busy && !storeOwnsItsBoard()) {
     console.error(
       'watchtower: a store is already listening on 127.0.0.1:5281, and this gateway embeds its own.\n' +
         '  Two writers on one board: stop the old service (systemctl disable --now hc-watchtower-store),\n' +
-        '  or run this gateway with WATCHTOWER_STORE=standalone to keep using it.',
+        '  run this gateway with WATCHTOWER_STORE=standalone to keep using it, or set\n' +
+        '  WATCHTOWER_STORE_OWN=1 when this instance deliberately keeps a board of its own.',
     );
     process.exit(1);
   }

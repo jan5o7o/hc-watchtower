@@ -165,7 +165,7 @@ async function startStore(): Promise<{ url: string; proc: ReturnType<typeof Bun.
   // `bun src/main.ts` rather than `bun run src/main.ts`: the script form costs an
   // extra process layer, and this test is the one that has to boot a service
   // inside the suite's own CPU budget.
-  const proc = Bun.spawn(['bun', 'src/main.ts'], {
+  const proc = Bun.spawn([process.execPath, 'src/main.ts'], {
     cwd: STORE_DIR,
     // The store reads `WATCHTOWER_STORE_DB`, and `tests/preload.ts` already sets
     // it into the suite's shared cache — so a child that merely inherited the

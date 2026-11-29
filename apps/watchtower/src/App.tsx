@@ -228,6 +228,7 @@ export default function App() {
   // fleet's own deployments, and an older gateway that does not answer it — draws
   // no badge at all.
   const instance = health.data?.instance ?? null;
+  const build = health.data?.build ?? null;
 
   return (
     <AppShell
@@ -235,6 +236,7 @@ export default function App() {
       streamState={stream === 'open' ? 'up' : stream === 'connecting' ? 'starting' : 'down'}
       streamLabel={streamLabel}
       instance={instance}
+      build={build}
       navOpen={navOpen}
       onNavOpenChange={setNavOpen}
       fill={fill}

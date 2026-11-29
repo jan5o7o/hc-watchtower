@@ -169,7 +169,7 @@ describe('the gateway, booted', () => {
     storeUrl = `http://127.0.0.1:${storePort}`;
     store = await boot(
       'store',
-      ['bun', 'src/main.ts'],
+      [process.execPath, 'src/main.ts'],
       STORE_DIR,
       {
         ...process.env,
@@ -204,7 +204,7 @@ describe('the gateway, booted', () => {
 
     gateway = await boot(
       'gateway',
-      ['bun', 'server/main.ts'],
+      [process.execPath, 'server/main.ts'],
       APP_DIR,
       {
         ...env,
