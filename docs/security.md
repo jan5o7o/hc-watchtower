@@ -25,8 +25,8 @@ read before you point a domain at it.
 | a malicious *machine* in the fleet | its own ssh session, the rebuild of what it is asked | the gateway's ssh key material? **no** — the key is used *toward* it, and the private half never leaves the gateway host |
 | a compromised agent | its own checkout, its own shell | whatever the service user can reach on that machine |
 
-That last row is worth sitting with: **an agent is not sandboxed.** It runs as the
-user that started the session, on the machine you chose. If that user can read
+**An agent is not sandboxed.** It runs as the user that started the session, on the
+machine you chose. If that user can read
 `~/.ssh`, so can the agent.
 
 ## Boundaries and what enforces them
