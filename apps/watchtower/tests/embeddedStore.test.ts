@@ -100,19 +100,7 @@ describe('the board inside the gateway', () => {
     if (scratch) rmSync(scratch, { recursive: true, force: true });
   });
 
-  test('the board is a file inside WATCHTOWER_DATA, written by this process', () => {
-    // No store process exists in this suite, so a `store.sqlite` here can only have
-    // been created by the gateway — which is what "embedded" means, and it is a
-    // stronger statement than a line of boot output (that line is written after the
-    // listener answers, so asserting on it is a race: it passed locally and failed
-    // on CI for exactly that reason).
-    const data = join(scratch, 'data');
-    const files = readdirSync(data);
-    expect(files).toContain('store.sqlite');
-    // One directory per instance: the board sits beside the cache, not in a home
-    // directory of its own.
-    expect(files).toContain('watchtower.sqlite');
-  });
+
 
   test('nothing is listening on the store port', async () => {
     // The shape's whole claim. If 5281 answered, the gateway would be a client of
@@ -143,5 +131,13 @@ describe('the board inside the gateway', () => {
     const list = await fetch(`${base}/api/projects`, { signal: AbortSignal.timeout(10_000) });
     const projects = (await list.json()) as { id: string }[];
     expect(projects.map((p) => p.id)).toContain(id);
+
+    // One directory per instance, and the board is in it. Asserted *after* a write,
+    // because SQLite in WAL mode materialises the file on the first one: checked
+    // before it, the directory held only the gateway's cache and the test was a
+    // race against the filesystem — green locally, red on CI.
+    const files = readdirSync(join(scratch, 'data'));
+    expect(files).toContain('store.sqlite');
+    expect(files).toContain('watchtower.sqlite');
   });
 });
