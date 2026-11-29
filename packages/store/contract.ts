@@ -1,7 +1,7 @@
 // The seam.
 //
 // Two processes share these shapes:
-//   the lens (watchtower-lens) — truth about projects, placements, runs, durable sessions
+//   the store (@watchtower/store) — truth about projects, placements, runs, durable sessions
 //   the watchtower — the gateway: a cache of hc, plus the fleet UI
 //
 // Rules that keep the seam honest:
@@ -18,7 +18,7 @@ export type MachineId = string;
 /**
  * A project's identity, and the *only* thing that addresses one.
  *
- * The lens assigns it (`INTEGER PRIMARY KEY AUTOINCREMENT`, serialised as a
+ * The store assigns it (`INTEGER PRIMARY KEY AUTOINCREMENT`, serialised as a
  * string: `"7"`), so it is stable forever and says nothing about the project.
  * It used to be derived from the name (`p_etch`), which made renaming a project
  * either a broken link or a lie about what the id was — every card, workspace,
@@ -144,7 +144,7 @@ export interface ProjectPatch {
   defaultBranch?: string;
   /**
    * Deprecated: notes are `ProjectMeta` rows, several to a project. Kept so a
-   * peer that predates the table can still save its one field — the lens writes
+   * peer that predates the table can still save its one field — the store writes
    * it to the newest note row (`null` empties that row) rather than to a column,
    * which is why the read's `notes` and this always agree.
    */
@@ -156,7 +156,7 @@ export interface ProjectPatch {
    * shutdown: nothing is stopped, no workspace moves, and every read still
    * reports it — the watchtower's lists use it to keep settled projects out of
    * the way. `Project.state` has carried both values since contract 4; this is
-   * the write that sets it, and an older lens refuses it with a 400 rather than
+   * the write that sets it, and an older store refuses it with a 400 rather than
    * ignoring it, so there is no silent half-archive and no version bump.
    */
   state?: Project["state"];
@@ -167,7 +167,7 @@ export interface ProjectPatch {
  * A labelled URL a project points at: its dashboard, a design doc, the PR that
  * started it, the page its owner reads.
  *
- * Owned by the lens for the same reason the project is: stage and prod read one
+ * Owned by the store for the same reason the project is: stage and prod read one
  * board, so a link added on one host has to be a link on the other. Since schema
  * v7 a link is a `ProjectMeta` row of type `link`; this shape is kept as a view
  * of those rows for a peer that predates the table, and nothing writes it.
@@ -249,7 +249,7 @@ export interface ProjectMeta {
   /**
    * Image only: the `group` row this picture belongs to. Null is a lone image —
    * which is what every picture added before entries existed is — never an
-   * error. Additive on contract 4, so a lens that predates it omits the field.
+   * error. Additive on contract 4, so a store that predates it omits the field.
    */
   groupId?: string | null;
   /** Image only: one of `image/png`, `image/jpeg`, `image/webp`, `image/gif`. */
@@ -282,7 +282,7 @@ export interface Workspace {
   runId: RunId | null;
   /**
    * What this space is for, in the owner's words ("iOS build", "old tree, read
-   * only"). Optional and additive on contract 4: a lens that predates it omits
+   * only"). Optional and additive on contract 4: a store that predates it omits
    * the field, which a reader must read as "no note" rather than as an error.
    */
   note?: string | null;
@@ -358,7 +358,8 @@ export interface StartSpec {
 }
 
 /**
- * A supervisor owns a long-lived process. Implementations live in src/adapters/.
+ * A supervisor owns a long-lived process. This package declares the shape only: it
+ * starts nothing and calls nothing, so no adapter lives here.
  * `start` returns a coordinate, not a pid: a pid is useless after a reboot, a
  * handle can be re-resolved or declared lost.
  */
@@ -400,13 +401,13 @@ export interface ProjectView extends Project {
    * these are the same kind of thing, and three arrays were three writers of the
    * same ordering and cap rule.
    *
-   * Additive on contract 4 like the arrays below it: a lens that predates the
+   * Additive on contract 4 like the arrays below it: a store that predates the
    * table omits it, which a reader must read as "none" rather than as an error.
    */
   meta?: ProjectMeta[];
   /**
    * `meta` filtered by type, oldest first, kept for a peer that predates it.
-   * A lens that has the table derives both from it — one source of truth — and
+   * A store that has the table derives both from it — one source of truth — and
    * a reader that knows `meta` should read that instead.
    */
   links?: ProjectLink[];
@@ -533,7 +534,7 @@ export interface Task {
   /**
    * When this card was taken off the board, or null while it is on it.
    *
-   * A card that has sat in `done` for a day is archived automatically: the lens
+   * A card that has sat in `done` for a day is archived automatically: the store
    * sweeps, because it is the one writer and the sweep must not depend on a
    * gateway being open. Archiving is a flag on the card, not a deletion — the
    * card, its brief and its session id stay exactly where they were, and the
@@ -543,7 +544,7 @@ export interface Task {
   archivedAt: EpochMs | null;
   /**
    * What the card's run cost, recorded by the gateway that could read the
-   * transcript. Null while the card has never run, and absent on an older lens.
+   * transcript. Null while the card has never run, and absent on an older store.
    *
    * Additive on contract 4: a peer that predates it reads every shape it knew,
    * and a reader that does not find it must show nothing rather than zero —
@@ -598,7 +599,7 @@ export interface TaskPatch {
 
 /**
  * What the gateway asks for. Read-only by construction: it renders the fleet and
- * never mutates the lens's state.
+ * never mutates the store's state.
  */
 export interface WatchtowerReadApi {
   listProjects(): Promise<ProjectView[]>;

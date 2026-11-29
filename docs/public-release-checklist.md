@@ -67,7 +67,7 @@ Everything that made the tree one person's is out of it.
 
 - [x] **No built-in fleet.** `DEFAULT_MACHINES` is gone. With no registry the
       gateway derives exactly one machine — this host, `os.hostname()`, `hc: null`,
-      `lens_id: null`, no target, **no stream path**. No personal hostnames and no
+      `store_id: null`, no target, **no stream path**. No personal hostnames and no
       users' home-directory paths are reachable from a default any more.
 - [x] **An empty registry is a boot failure**, not a fallback: a one-line
       `console.error` naming the file and `exit 1`. A missing file derives this
@@ -87,10 +87,10 @@ Everything that made the tree one person's is out of it.
       all lab notes, host runbooks and the one-tenant deploy tree.
       `docs/deployment.md` was written from scratch with placeholders.
 - [x] **`deploy/` is templates now.** The one-tenant tree (stage, prod, session,
-      retired, `rename-host.sh`, `network-repair.sh`, the lens installer with a
+      retired, `rename-host.sh`, `network-repair.sh`, the store installer with a
       home path) moved to the private deploy repo. What ships is a template set:
       two systemd units with `<user>`/`<dir>` placeholders, an nginx vhost with the
-      four load-bearing lines and the tailnet allow-list commented in, a lens
+      four load-bearing lines and the tailnet allow-list commented in, a store
       installer that reads `PREFIX`/`BUN` instead of hardcoding them, and
       `machines.example.json`.
 - [x] **Host runbooks moved out:** `docs/tailnet-only.md` (who may reach the
@@ -99,7 +99,7 @@ Everything that made the tree one person's is out of it.
       (one host's evaluation instance — the generic case is §D of
       `deployment.md`).
 - [x] **Dangling links repaired** — README's layout and "where to work" tables,
-      the app READMEs, the lens's `deploy/README.md`, and four source comments
+      the app READMEs, the store's `deploy/README.md`, and four source comments
       that pointed at the moved directories.
 - [x] **Lab notes moved.** `AGENTS.md`, `HANDOFF.md`, `MACBOOK.md`, `Plan.md`,
       `UI-REVIEW.md` and `.impeccable/` are out of the tree and in the private
@@ -115,7 +115,7 @@ Everything that made the tree one person's is out of it.
       `docs/design/decisions.md` — the sections are good, they are just buried in
       208 KB of one operator's diary.
 - [x] **`docs/worktree-session.md`** moved too — one host's evaluation instance.
-      The generic case (a second gateway on one host, sharing the lens) is §D of
+      The generic case (a second gateway on one host, sharing the store) is §D of
       `docs/deployment.md`.
 - [x] **`tools/`** — the personal defaults are gone (`--match` reads
       `watchtower.example.com`). `cdp-probe`, `shot`, `cdp-chrome` and `audit-ui`
@@ -149,21 +149,21 @@ Everything that made the tree one person's is out of it.
       `WATCHTOWER_ALLOW_INSECURE_BIND=1`, and it prints its own boot line — a
       bypass nobody can see is a bypass that becomes the deployment. The container
       fixture uses it, with the reason written next to it.
-- [x] **The lens is gated by where it binds.** Loopback: no credential, as before.
-      Non-loopback: `WATCHTOWER_LENS_TOKEN` is required or the process exits, and
+- [x] **The store is gated by where it binds.** Loopback: no credential, as before.
+      Non-loopback: `WATCHTOWER_STORE_TOKEN` is required or the process exits, and
       every request must carry `Authorization: Bearer …` — checked **first**, in
       constant time, before a route is chosen or a body is read. `/health` is
       behind it too: an unauthenticated probe should not even learn the contract.
-- [x] **The gateway sends it.** `server/lens.ts` is now the one place the upstream
-      is called — sixteen call sites across five files became `lensFetch(path)`,
+- [x] **The gateway sends it.** `server/store.ts` is now the one place the upstream
+      is called — sixteen call sites across five files became `storeFetch(path)`,
       which reads the base per request and attaches the token when set.
 - [x] **`SECURITY.md`** (reporting, scope, the one sentence about what the password
       grants) and **`docs/security.md`** (assets, actors, the boundary table, and
       what is deliberately not defended against — including that an agent is not
       sandboxed).
-- [x] **`.env.example`** gained the bind section and the lens token.
+- [x] **`.env.example`** gained the bind section and the store token.
 - [x] **Tests:** `isLoopbackHost` (six spellings that are loopback, six that are
-      not, including `0.0.0.0`), and six lens-gate tests — no token configured,
+      not, including `0.0.0.0`), and six store-gate tests — no token configured,
       missing credential, wrong token, a bare secret with no `Bearer`, `/health`
       gated, a write gated before its body is read, JSON on the 401.
 - [x] **The fixture still proves a clean install** end to end: 22 checks.
@@ -182,15 +182,15 @@ Stop here and a stranger can install it in ten minutes and upgrade it without
 guessing.
 
 - [x] **`install.sh`** at the repo root: `--dry-run`, `--no-systemd`,
-      `--lens-only`, `--gateway-only`, `--prefix`, `--data`, `--port`. It is
-      idempotent, refuses to add a second lens, never overwrites a registry, an
+      `--store-only`, `--gateway-only`, `--prefix`, `--data`, `--port`. It is
+      idempotent, refuses to add a second store, never overwrites a registry, an
       env file or a database, generates the password only when there is no env
       file, and ends by running the doctor. Proved by
       `dev/fleet/scenarios/03-install.sh` (13 checks).
 - [x] **`doctor.sh`** (`bun run doctor`) — nine checks in the order that names the
       fault, each ✗ carrying the command that fixes it: tools and versions → `hc`
       and its machine list → the registry → **the gateway's own ssh link per
-      machine** → `python3` → `pi` in the login shell → bind/auth/data dir → lens
+      machine** → `python3` → `pi` in the login shell → bind/auth/data dir → store
       health and contract → the port → reverse-forward ownership.
       It keeps the three `pi` answers apart (*not installed* / **there but does not
       run** / running), because that distinction is the difference between a
@@ -211,7 +211,7 @@ guessing.
       `unknown option|unrecognized|invalid option`, say so and name the tested
       range instead of leaving an empty chat.
 - [ ] **Reconcile the two `contract.ts` copies** — identical types, different
-      comments today. Either let the lens `import type` from
+      comments today. Either let the store `import type` from
       `@watchtower/contract`, or add a CI diff that ignores comments.
 - [ ] **`uninstall.sh`** — stop/disable units, leave data, print the paths.
 - [ ] **Know this trap before writing install docs:** `bun run build` fails in a
@@ -241,9 +241,9 @@ executed or quoted from a script that executes it:
 
 | page | what it answers |
 |---|---|
-| `getting-started.md` | bare box to one chat session: four binaries, the lens, the gateway, the doctor, the provider login |
+| `getting-started.md` | bare box to one chat session: four binaries, the store, the gateway, the doctor, the provider login |
 | `configuration.md` | every variable with its real default and what breaks when it is wrong; the registry's five rules; the prompts table; what is deliberately not configurable |
-| `operations.md` | start/stop, **backup and restore of the lens DB**, upgrading both shapes, credential rotation, two instances on one host, what grows and what must not be deleted |
+| `operations.md` | start/stop, **backup and restore of the store DB**, upgrading both shapes, credential rotation, two instances on one host, what grows and what must not be deleted |
 | `troubleshooting.md` | symptom → meaning → the command that confirms it → the fix, for the failures this code actually has |
 | `architecture.md` | why two processes, truth vs cache, the contract's three copies, the session lifecycle |
 | `compatibility.md` | tested versions, how each is reported, and **the honest gap: there is no hard version gate on `hc` or `pi`** |
@@ -273,17 +273,17 @@ dependent), and no invented monitoring, logrotate or `sqlite3` assumptions.
 
 **CI earned its keep on the first run.** `tests/dirCache.test.ts` replaced
 `globalThis.fetch` at module scope and never restored it; `bun test` loads every
-file into one process, so `boardLive.test.ts` (real HTTP against a spawned lens)
+file into one process, so `boardLive.test.ts` (real HTTP against a spawned store)
 got the stub and died with `res.text is not a function`. It passed locally —
 different directory order. Fixed, and the rule is in `CONTRIBUTING.md`.
 
 - [ ] **Deliberately not required for v0.1** (both below): the gate is green without
       them, and each is a half-day of its own.
-- [ ] **Smoke test** (still open): boot the gateway against a scratch lens and a
+- [ ] **Smoke test** (still open): boot the gateway against a scratch store and a
       stub `hc`, assert `/api/health`, `/api/machines/live`, `/api/projects`. The
       fixture covers the container path; this one is the cheap unit-level version.
 - [ ] **Contract diff** job — the two `contract.ts` copies have already drifted in
-      comments. Compare ignoring comment lines, or let the lens `import type` from
+      comments. Compare ignoring comment lines, or let the store `import type` from
       the package.
 
 ## Phase 7 — Publish (~0.5 day)

@@ -59,13 +59,13 @@ that explains a decision is worth more than one that restates a filename.
   shape. `server/fleet/hc.ts` is that file for `hc`; the reason is concrete —
   `0.1.14 → 0.1.17` turned `status` from an object into a string and the fleet's
   status pills went blank while every type still checked.
-- **The lens has no authentication.** It is trusted because it binds loopback.
+- **The store has no authentication.** It is trusted because it binds loopback.
   Never proxy `:5281`, never bind it to `0.0.0.0`.
 - **A test that stubs a global must restore it in `finally`.** `bun test` loads
   every test file into one process, so a `globalThis.fetch = …` left in place is
   the environment every later file runs in. It cost a CI run: the directory cache
   test stubbed `fetch` at module scope, `boardLive.test.ts` does real HTTP against
-  a spawned lens, and on the runner the second load order made it fail with
+  a spawned store, and on the runner the second load order made it fail with
   `res.text is not a function` — locally it passed, because the order differed.
   If a test needs a global, install it, restore it, and give the stub the fields a
   real object has so the next failure names the stub.

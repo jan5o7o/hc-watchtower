@@ -22,10 +22,10 @@ mkdirSync(scratch, { recursive: true, mode: 0o700 });
 
 process.env.WATCHTOWER_DATA = scratch;
 
-// The board database is the *lens's*, and its default is a real one
-// (`apps/watchtower-lens/data/watchtower.sqlite` on the host that runs it, or
-// whatever `WATCHTOWER_LENS_DB` names). Anything under `server/board.ts` that a
+// The board database is the *store's*, and its default is a real one
+// (`packages/store/data/watchtower.sqlite` on the host that runs it, or
+// whatever `WATCHTOWER_STORE_DB` names). Anything under `server/board.ts` that a
 // test exercises can reach it, so it is pointed inside the scratch dir as well.
 // A test that wrote the real board database is the same class of accident as the
 // dropped prod tables above, just quieter.
-process.env.WATCHTOWER_LENS_DB = join(scratch, 'watchtower.sqlite');
+process.env.WATCHTOWER_STORE_DB = join(scratch, 'watchtower.sqlite');

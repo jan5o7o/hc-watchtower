@@ -50,12 +50,12 @@ export type Reachability = Map<string, { reachable: boolean }>;
  * not answer for one another's id).
  */
 export function livenessByKey(
-  machines: Array<{ id: string; lensId: string | null; coreName: string | null; reachable: boolean }>,
+  machines: Array<{ id: string; storeId: string | null; coreName: string | null; reachable: boolean }>,
 ): Reachability {
   const map: Reachability = new Map();
   for (const machine of machines) map.set(machine.id, { reachable: machine.reachable });
   for (const machine of machines) {
-    for (const alias of [machine.lensId, machine.coreName]) {
+    for (const alias of [machine.storeId, machine.coreName]) {
       if (alias && !map.has(alias)) map.set(alias, { reachable: machine.reachable });
     }
   }

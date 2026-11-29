@@ -10,7 +10,7 @@
 // cards (`doing 1 - queued 3`) because that is where it will run and the wait is
 // visible nowhere else. See `drawnLane` in `src/lib/board.ts`.
 //
-// Storage is the lens — it owns meaning, and the gateway only forwards the
+// Storage is the store — it owns meaning, and the gateway only forwards the
 // reads and writes. Starting a card is the one action that is not a forward:
 // the gateway creates the session and sends the brief, because only it can.
 //
@@ -106,12 +106,12 @@ export interface BoardProject {
     id: string;
     path: string | null;
     machineId: string;
-    /** The one space a run starts in; marked by the lens, absent on an old one. */
+    /** The one space a run starts in; marked by the store, absent on an old one. */
     isDefault?: boolean;
     createdAt?: number | null;
   }>;
   placement: { ranked: string[] };
-  /** The base a new worktree's branch starts from, when the lens knows it. */
+  /** The base a new worktree's branch starts from, when the store knows it. */
   defaultBranch?: string;
 }
 
@@ -129,7 +129,7 @@ export interface StartTarget {
 export interface ProjectBoardProps {
   project: BoardProject;
   /** watchtower machine id → the gateway's machine row */
-  machineByLensId: Map<string, BoardMachine>;
+  machineByStoreId: Map<string, BoardMachine>;
   onOpenSession: (sessionId: string) => void;
 }
 
@@ -189,7 +189,7 @@ async function followThrough(
   }
 }
 
-export default function ProjectBoard({ project, machineByLensId, onOpenSession }: ProjectBoardProps) {
+export default function ProjectBoard({ project, machineByStoreId, onOpenSession }: ProjectBoardProps) {
   const queryClient = useQueryClient();
   // Every animation on this board is decoration on top of a fact. A person who
   // asked the system to stop moving things gets the fact without the decoration,
@@ -197,7 +197,7 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
   const reduceMotion = useReducedMotion();
   const [composing, setComposing] = useState(false);
   /**
-   * Cards the lens has not answered for yet. They are *not* in the query cache:
+   * Cards the store has not answered for yet. They are *not* in the query cache:
    * a board refetch (window focus, another tab's move) replaces that cache
    * wholesale, and would drop a card the server simply has not heard about.
    * Local state survives the refetch, and the set is emptied by the answer.
@@ -264,9 +264,9 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
   // person edits, when this board holds the row for it.
   const machineLabels = useMemo(() => {
     const labels = new Map<string, string>();
-    for (const machine of machineByLensId.values()) labels.set(machine.id, machine.label);
+    for (const machine of machineByStoreId.values()) labels.set(machine.id, machine.label);
     return labels;
-  }, [machineByLensId]);
+  }, [machineByStoreId]);
 
   const tasks = useQuery({
     queryKey: ['board', project.id],
@@ -322,7 +322,7 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
       return archivedCardsOf(body);
     },
     retry: false,
-    // The lens's sweep is the one thing that can add a row with nobody touching
+    // The store's sweep is the one thing that can add a row with nobody touching
     // this page: a card a day past `done` leaves the lanes on someone else's
     // clock, and the count has to follow it without a reload.
     refetchInterval: 30_000,
@@ -450,7 +450,7 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
   });
 
   // Deleting is two clicks, not a browser confirm: the first arms it in place, so
-  // the button a person is already looking at says what will happen. The lens
+  // the button a person is already looking at says what will happen. The store
   // refuses a card a run holds (`409 task_active`), and that message is the whole
   // point of the red line under the fields.
   const remove = useMutation({
@@ -509,12 +509,12 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
   }, [editing, askBlocked]);
 
   // A move lands in the target lane before the PATCH leaves, and comes back to
-  // the lane it left if the lens refuses it. Server-first made every chevron feel
+  // the lane it left if the store refuses it. Server-first made every chevron feel
   // like a request: the card sat still for a round trip and then jumped.
   // `onMutate` is what makes the animation the answer rather than a thing that
   // happens after the answer.
   //
-  // Only `state` is guessed. Position, run and queue belong to the lens and to
+  // Only `state` is guessed. Position, run and queue belong to the store and to
   // hc, and inventing them would put a claim on the board that the answer then
   // has to take back. The snapshot is the rollback, and `onSettled` still
   // invalidates so the gateway's join (run, queue, hand-off) is what the board
@@ -725,12 +725,12 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
     onSettled: () => invalidate(),
   });
 
-  // A done card leaves the board a day after it got there, on the lens's own
+  // A done card leaves the board a day after it got there, on the store's own
   // clock. This is the person who does not want to wait: one tap, and the card is
   // in `/archive`, which is also where it comes back from. Archiving is a flag —
   // the brief, the done test and the session stay — so the tap is reversible and
   // needs no dialog. The card leaves the board and the archive gains its row
-  // before the PATCH answers, and both caches are put back if the lens refuses:
+  // before the PATCH answers, and both caches are put back if the store refuses:
   // an archive that waited for a round trip made a one-tap action feel like a
   // request, while the row it produces is exactly the row already in hand.
   const archive = useMutation({
@@ -744,7 +744,7 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
       if (!res.ok) throw new Error(errorOf(body));
       const row = body as { archivedAt?: unknown } | null;
       if (!row || typeof row.archivedAt !== 'number') {
-        throw new Error('the lens answered 200 but the card is not archived');
+        throw new Error('the store answered 200 but the card is not archived');
       }
       return task.id;
     },
@@ -784,20 +784,20 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
     },
   });
 
-  // Where a run should go: the project's default space, which the lens marks and
+  // Where a run should go: the project's default space, which the store marks and
   // the compose form reads too — one answer to "where does work start" rather
   // than a second, newer one here. Falls back to the first-ranked machine, with
   // no folder guessed for it.
   const suggested = useMemo(() => {
     const primary = defaultSpace(project.workspaces);
     if (primary?.path) {
-      const machine = machineByLensId.get(primary.machineId);
+      const machine = machineByStoreId.get(primary.machineId);
       if (machine) return { machineId: machine.id, cwd: primary.path };
     }
     const ranked = project.placement.ranked[0];
-    const machine = ranked ? machineByLensId.get(ranked) : undefined;
+    const machine = ranked ? machineByStoreId.get(ranked) : undefined;
     return { machineId: machine?.id ?? 'local', cwd: '' };
-  }, [project.workspaces, project.placement.ranked, machineByLensId]);
+  }, [project.workspaces, project.placement.ranked, machineByStoreId]);
 
   // Only this project's in-flight cards: a create sent moments before switching
   // projects belongs to the project it was sent for, not to the lane now open.
@@ -1138,7 +1138,7 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
            the compose form aimed at it, which is the same directory for a person. */
         <WorktreeList
           projectId={project.id}
-          machines={[...machineByLensId.values()]}
+          machines={[...machineByStoreId.values()]}
           defaultBranch={project.defaultBranch}
           onSession={(machineId, path) =>
             navigate({
@@ -1479,7 +1479,7 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
                       </button>
 
                       {/* Finished work is the one thing the board is not for: a
-                          done card leaves by itself after a day (the lens's
+                          done card leaves by itself after a day (the store's
                           sweep), and this is the person who does not want to
                           wait. Flag only, so `/archive` is where it comes back
                           from — which is why it takes one tap and no dialog. */}
@@ -1615,7 +1615,7 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
                             onChange={(event) => setTarget((t) => ({ ...t, machineId: event.target.value }))}
                             className="min-w-0 flex-1 rounded border border-border bg-background px-1 py-0.5 font-mono text-[0.625rem] text-foreground"
                           >
-                            {[...machineByLensId.values()].map((machine) => (
+                            {[...machineByStoreId.values()].map((machine) => (
                               <option key={machine.id} value={machine.id}>
                                 {machineOptionLabel(machine.label, liveness, machine.id)}
                               </option>
@@ -1799,7 +1799,7 @@ export default function ProjectBoard({ project, machineByLensId, onOpenSession }
           {/*
             The one risk a delete cannot undo: a `blocked` run is an agent waiting
             on a person, so removing the card throws away a question nobody has
-            answered yet. The lens cannot see this (hc owns run state), so the
+            answered yet. The store cannot see this (hc owns run state), so the
             gateway judges it — `deleteVerdict` in server/board.ts — and this is
             the "confirm" arm of that verdict. A live run never gets here: it is
             refused outright.

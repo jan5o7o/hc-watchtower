@@ -11,7 +11,7 @@
 //   1. `machines.json` — the durable registry, read at boot. Written first
 //      because it is the only one of the three this process cannot rebuild.
 //   2. the cache row — what every reader here has right now, no restart.
-//   3. the lens's machine row — the board's statement of where work may be
+//   3. the store's machine row — the board's statement of where work may be
 //      placed. Last, because a refusal there is *undone* locally: a machine this
 //      gateway can see but the board cannot place work on is a half-registration,
 //      and the page would be the one claiming it worked.
@@ -25,11 +25,11 @@ import {
   MACHINES,
   machineRegistrySource,
   type MachineSeed,
-  lensBase,
+  storeBase,
 } from './config';
 import { deleteMachineRow, listMachines, upsertMachineRow } from './db';
 import { listCoreMachines } from './fleet/hc';
-import { lensFetch } from './lens';
+import { storeFetch } from './store';
 
 /** What `hc machine ls` says about one machine — the part a registration uses. */
 export interface CoreMachineLine {
@@ -48,7 +48,7 @@ export interface ExistingRow {
 export interface MachinePlan {
   seed: MachineSeed;
   /** The row the board gets, or null when the caller asked for no board id. */
-  lens: { id: string; label: string; target: string; hcMachine: string; tags: string[]; supervisor: string } | null;
+  store: { id: string; label: string; target: string; hcMachine: string; tags: string[]; supervisor: string } | null;
 }
 
 export type PlanResult =
@@ -183,21 +183,21 @@ export function planRegistration(args: {
     }
   }
 
-  let lensId: string | null = id;
-  if ('lensId' in body) {
-    lensId = body.lensId === null || body.lensId === '' ? null : printable(body.lensId, 64);
-    if (body.lensId !== null && body.lensId !== '' && !lensId) {
-      return { ok: false, status: 400, error: 'invalid_lens_id', detail: 'a board machine id is 1-64 printable characters' };
+  let storeId: string | null = id;
+  if ('storeId' in body) {
+    storeId = body.storeId === null || body.storeId === '' ? null : printable(body.storeId, 64);
+    if (body.storeId !== null && body.storeId !== '' && !storeId) {
+      return { ok: false, status: 400, error: 'invalid_store_id', detail: 'a board machine id is 1-64 printable characters' };
     }
   }
   // The board's own rule, checked here so the refusal arrives before three
   // writes: a machine id is what `workspace.machine_id` and `task.machine_id`
   // hold, and it is never a label with spaces in it.
-  if (lensId !== null && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(lensId)) {
+  if (storeId !== null && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(storeId)) {
     return {
       ok: false,
       status: 400,
-      error: 'invalid_lens_id',
+      error: 'invalid_store_id',
       detail: 'a board machine id is 1-64 characters of a-z, A-Z, 0-9, _ or -, starting with a letter or a digit',
     };
   }
@@ -208,7 +208,7 @@ export function planRegistration(args: {
     target,
     host_kind: 'hc',
     hc: name,
-    lens_id: lensId,
+    store_id: storeId,
     session: null,
     notes: `registered from the machines page (the core dials it as ${name})`,
   };
@@ -217,11 +217,11 @@ export function planRegistration(args: {
     ok: true,
     plan: {
       seed,
-      // The lens's machine row. `target` is NOT NULL there and means "how ssh
+      // The store's machine row. `target` is NOT NULL there and means "how ssh
       // reaches it", so a gateway with no ssh path names the machine itself
       // rather than inventing an address.
-      lens: lensId
-        ? { id: lensId, label, target: target ?? name, hcMachine: name, tags: [], supervisor: 'herdr-core' }
+      store: storeId
+        ? { id: storeId, label, target: target ?? name, hcMachine: name, tags: [], supervisor: 'herdr-core' }
         : null,
     },
   };
@@ -233,8 +233,8 @@ export function rowsWithMachine(rows: unknown[], seed: MachineSeed): { rows: Mac
   return { rows: [...(rows as MachineSeed[]), seed], added: true };
 }
 
-/** Why the lens could not be reached, in the words the page shows under the form. */
-function lensReason(error: unknown): string {
+/** Why the store could not be reached, in the words the page shows under the form. */
+function storeReason(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   return message.includes('timed out') || message.includes('TimeoutError')
     ? 'the board did not answer in time'
@@ -303,7 +303,7 @@ export async function registerMachine(input: unknown): Promise<Outcome> {
   if (!planned.ok) {
     return { status: planned.status, body: { error: planned.error, detail: planned.detail } };
   }
-  const { seed, lens } = planned.plan;
+  const { seed, store } = planned.plan;
 
   // 1. The registry file. Written whole, via a rename, so a crash mid-write
   //    leaves the old file rather than half a JSON document boot cannot parse.
@@ -356,14 +356,14 @@ export async function registerMachine(input: unknown): Promise<Outcome> {
 
   // 3. The board's row. Without it a project cannot be placed here, which is the
   //    boot warning this write exists to answer — so a refusal is a refusal.
-  let lensAnswer: { id: string; created: boolean } | null = null;
-  if (lens) {
+  let storeAnswer: { id: string; created: boolean } | null = null;
+  if (store) {
     let response: Response;
     try {
-      response = await lensFetch(`/machines`, {
+      response = await storeFetch(`/machines`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify(lens),
+        body: JSON.stringify(store),
         signal: AbortSignal.timeout(5_000),
       });
     } catch (error) {
@@ -371,8 +371,8 @@ export async function registerMachine(input: unknown): Promise<Outcome> {
       return {
         status: 502,
         body: {
-          error: 'lens_unreachable',
-          detail: `${lensReason(error)} — the machine was not registered`,
+          error: 'store_unreachable',
+          detail: `${storeReason(error)} — the machine was not registered`,
         },
       };
     }
@@ -384,21 +384,21 @@ export async function registerMachine(input: unknown): Promise<Outcome> {
       return {
         status: response.status,
         body: {
-          error: answer?.error ?? 'lens_refused',
+          error: answer?.error ?? 'store_refused',
           detail: answer?.detail ?? `the board answered ${response.status}`,
         },
       };
     }
-    lensAnswer = { id: lens.id, created: Boolean(answer?.created) };
+    storeAnswer = { id: store.id, created: Boolean(answer?.created) };
   }
 
   return {
     status: 201,
     body: {
       ok: true,
-      machine: { id: seed.id, label: seed.label, target: seed.target, hc_name: seed.hc, lens_id: seed.lens_id },
+      machine: { id: seed.id, label: seed.label, target: seed.target, hc_name: seed.hc, store_id: seed.store_id },
       registry: { path: source.path, added },
-      lens: lensAnswer,
+      store: storeAnswer,
     },
   };
 }

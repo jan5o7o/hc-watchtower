@@ -1,7 +1,7 @@
-// The lens used to derive a project's id from its name (`p_etch`); it assigns an
+// The store used to derive a project's id from its name (`p_etch`); it assigns an
 // auto-increment id now, because the name is a label a person edits. This cache
 // wrote the old ids down in two places — a session's project and a custodian
-// question — so the lens's `legacyId` is the bridge that moves them once.
+// question — so the store's `legacyId` is the bridge that moves them once.
 //
 // Runs against the scratch cache from `tests/preload.ts`, like every db-backed
 // suite. What is worth pinning: the move is per project (a remap must not touch
@@ -26,7 +26,7 @@ function addCustodianQuestion(projectId: string, question: string): void {
   );
 }
 
-describe('project references after the lens renumbered its projects', () => {
+describe('project references after the store renumbered its projects', () => {
   beforeEach(() => {
     // By the ids this suite owns, not by project: a row that has already been
     // moved (or has no project at all) must be cleared too, or the second run of

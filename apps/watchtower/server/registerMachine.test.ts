@@ -58,11 +58,11 @@ describe('planRegistration — the row a discovered machine becomes', () => {
       target: 'deploy@machine-b',
       host_kind: 'hc',
       hc: 'machine-b',
-      lens_id: 'machine-b',
+      store_id: 'machine-b',
       session: null,
       notes: 'registered from the machines page (the core dials it as machine-b)',
     });
-    expect(result.plan.lens).toEqual({
+    expect(result.plan.store).toEqual({
       id: 'machine-b',
       label: 'machine-b',
       target: 'deploy@machine-b',
@@ -86,17 +86,17 @@ describe('planRegistration — the row a discovered machine becomes', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.plan.seed.target).toBeNull();
-    // The lens column is NOT NULL and means "how ssh reaches it"; a machine this
+    // The store column is NOT NULL and means "how ssh reaches it"; a machine this
     // gateway has no path to says its own name rather than inventing an address.
-    expect(result.plan.lens?.target).toBe('machine-b');
+    expect(result.plan.store?.target).toBe('machine-b');
   });
 
   test('an empty board id registers locally and says the board will not know it', () => {
-    const result = plan({ lensId: null });
+    const result = plan({ storeId: null });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.plan.seed.lens_id).toBeNull();
-    expect(result.plan.lens).toBeNull();
+    expect(result.plan.seed.store_id).toBeNull();
+    expect(result.plan.store).toBeNull();
   });
 });
 
@@ -164,7 +164,7 @@ describe('planRegistration — refusals', () => {
     expect(plan({ label: '' })).toMatchObject({ error: 'invalid_label' });
     expect(plan({ target: 'a\nb' })).toMatchObject({ error: 'invalid_target' });
     expect(plan({ target: 'x'.repeat(201) })).toMatchObject({ error: 'invalid_target' });
-    expect(plan({ lensId: 'no spaces allowed' })).toMatchObject({ error: 'invalid_lens_id' });
+    expect(plan({ storeId: 'no spaces allowed' })).toMatchObject({ error: 'invalid_store_id' });
   });
 });
 

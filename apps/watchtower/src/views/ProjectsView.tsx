@@ -1,7 +1,7 @@
 // Projects — the one section whose truth does not come from herdr.
 //
 // Projects, their workspaces, their runs and where a policy allows them to live
-// are owned by the lens on loopback; the gateway forwards that one endpoint
+// are owned by the store on loopback; the gateway forwards that one endpoint
 // and this view renders it. The single thing it writes is a new project, and it
 // writes it through the gateway — there is still no local copy, no cache and no
 // import from that repo. Nothing else here mutates: a project that is gone
@@ -13,7 +13,7 @@
 // a master–detail split would mean navigating away from what you just tapped.
 //
 // Why the shapes below are re-declared instead of imported: `contract.ts` lives
-// in the lens's own app, and the gateway must not depend on that checkout
+// in the store's own app, and the gateway must not depend on that checkout
 // (nor this bundle on server code). They are structural copies of
 // `ProjectFleetView` v1 — see ~/projects/etch/contract.ts.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -67,8 +67,8 @@ interface WorkspaceSummary {
   /** What this space is for, in the owner's words. Optional, and often absent. */
   note: string | null;
   /**
-   * The one space a session starts in, marked by the lens. Absent from an older
-   * lens: `lib/spaces.ts` then falls back to the newest, which is what this
+   * The one space a session starts in, marked by the store. Absent from an older
+   * store: `lib/spaces.ts` then falls back to the newest, which is what this
    * field meant before it was a choice.
    */
   isDefault: boolean;
@@ -79,7 +79,7 @@ interface WorkspaceSummary {
 }
 
 /**
- * A gateway machine, with the id the lens knows it by. Projects and
+ * A gateway machine, with the id the store knows it by. Projects and
  * workspaces speak watchtower ids (`vps`, `machine-a`); sessions and the compose
  * form speak gateway ids (`local`, `pop`). `watchtower_id` is the only bridge
  * between the two, and passing one where the other is expected names a machine
@@ -88,8 +88,8 @@ interface WorkspaceSummary {
 interface MachineSummary {
   id: string;
   label: string;
-  /** The machine's id in the lens. Read from the machine row's `watchtower_id` key, below. */
-  lensId: string | null;
+  /** The machine's id in the store. Read from the machine row's `watchtower_id` key, below. */
+  storeId: string | null;
 }
 
 interface Rejection {
@@ -110,7 +110,7 @@ interface Rejection {
  * parse: a type dropped here is a note nobody can see, and the pictures would
  * read as theirs alone.
  *
- * Parsed tolerantly like everything else here — an older lens omits `meta`,
+ * Parsed tolerantly like everything else here — an older store omits `meta`,
  * which must read as "none", not as an error.
  */
 interface ProjectMetaRow {
@@ -150,13 +150,13 @@ interface ProjectRow {
   anchor: string;
   /** The paragraph that explains the project; markdown, or null. */
   notes: string | null;
-  /** When the project's own record was written and last edited, from the lens. */
+  /** When the project's own record was written and last edited, from the store. */
   createdAt: number | null;
   updatedAt: number | null;
   needs: string[];
   /** Everything the details tab carries besides the record: notes, links, images. */
   meta: ProjectMetaRow[];
-  /** Derived from `meta` by the lens, and kept for a lens that predates it. */
+  /** Derived from `meta` by the store, and kept for a store that predates it. */
   links: ProjectLinkRow[];
   images: ProjectImageRow[];
   workspaces: WorkspaceSummary[];
@@ -247,7 +247,7 @@ function toWorkspace(value: unknown): WorkspaceSummary | null {
     branch: asString(workspace.branch, '—'),
     state: asString(workspace.state, 'unknown'),
     path: asNullableString(workspace.path),
-    // `== null` on purpose: an older lens omits `note` entirely, which is "no
+    // `== null` on purpose: an older store omits `note` entirely, which is "no
     // note", never a rendering failure.
     note: asNullableString(workspace.note),
     isDefault: workspace.isDefault === true,
@@ -267,8 +267,8 @@ function toMachine(value: unknown): MachineSummary | null {
     label: asString(machine.label) || id,
     // `watchtower_id` is the key `/api/machines` returns — the machine table's
     // column name, which the gateway keeps (storage, not vocabulary). The value
-    // is this machine's id in the lens, so it is `lensId` everywhere in here.
-    lensId: asNullableString(machine.watchtower_id),
+    // is this machine's id in the store, so it is `storeId` everywhere in here.
+    storeId: asNullableString(machine.watchtower_id),
   };
 }
 
@@ -296,7 +296,7 @@ function toMeta(value: unknown): ProjectMetaRow | null {
     type,
     label: asNullableString(row.label),
     body: asNullableString(row.body),
-    // Absent on a lens that predates entries: a lone picture, never an error.
+    // Absent on a store that predates entries: a lone picture, never an error.
     groupId: asNullableString(row.groupId),
     mime: asNullableString(row.mime),
     bytes: asNumber(row.bytes),
@@ -353,7 +353,7 @@ function toProject(value: unknown): ProjectRow | null {
     createdAt: asNumber(project.createdAt),
     updatedAt: asNumber(project.updatedAt),
     needs: asStringArray(project.needs),
-    // One list, three types. `links`/`images`/`notes` are the shapes a lens that
+    // One list, three types. `links`/`images`/`notes` are the shapes a store that
     // predates the table sends; the details tab reads `meta` and is handed an
     // empty list when there is none, which is what "none" looks like.
     meta: Array.isArray(project.meta)
@@ -369,7 +369,7 @@ function toProject(value: unknown): ProjectRow | null {
       ? project.workspaces.map(toWorkspace).filter((workspace): workspace is WorkspaceSummary => workspace !== null)
       : [],
     placement: { ranked: asStringArray(placement?.ranked), rejected },
-    // `policy` is on the contract but a lens may hand back an older shape: an
+    // `policy` is on the contract but a store may hand back an older shape: an
     // absent policy is "no default machine", never an error.
     policy: {
       prefer: asStringArray(asRecord(project.policy)?.prefer),
@@ -390,7 +390,7 @@ async function fetchProjects(signal: AbortSignal): Promise<ProjectRow[]> {
     try {
       const body = asRecord(await res.json());
       if (typeof body?.detail === 'string' && body.detail) detail = body.detail;
-      unreachable = body?.error === 'lens_unreachable';
+      unreachable = body?.error === 'store_unreachable';
     } catch {
       /* a body that is not JSON is already described by the status */
     }
@@ -555,7 +555,7 @@ function expandedId(projectId: string): string {
  */
 function newSessionTarget(
   project: ProjectRow,
-  machineByLensId: Map<string, MachineSummary>,
+  machineByStoreId: Map<string, MachineSummary>,
 ): { machineId: string | null; cwd: string | null } {
   const primary = defaultSpace(project.workspaces);
   const ordered = [
@@ -565,13 +565,13 @@ function newSessionTarget(
       .filter((space) => space.id !== primary?.id),
   ];
   for (const workspace of ordered) {
-    const machine = machineByLensId.get(workspace.machineId);
+    const machine = machineByStoreId.get(workspace.machineId);
     if (!machine) continue;
     return { machineId: machine.id, cwd: workspace.path };
   }
 
   const ranked = project.placement.ranked[0];
-  const machine = ranked ? machineByLensId.get(ranked) : undefined;
+  const machine = ranked ? machineByStoreId.get(ranked) : undefined;
   if (machine) return { machineId: machine.id, cwd: '~' };
   return { machineId: null, cwd: null };
 }
@@ -642,7 +642,7 @@ export default function ProjectsView() {
   const liveness = useMachineLiveness();
   // ...and the same fleet read again, as the alias-aware map a badge asks with
   // (`livenessByKey`): a picker is keyed by this gateway's id and carries the
-  // core's state word, while a row's chips are labelled with the lens id. Both
+  // core's state word, while a row's chips are labelled with the store id. Both
   // readers share one query key, so this costs no request of its own, and one
   // `MachineStatusDot` answers for both this index and the project page.
   const fleet = useLiveMachines();
@@ -652,7 +652,7 @@ export default function ProjectsView() {
         ? livenessByKey(
             fleet.data.machines.map((machine) => ({
               id: machine.id,
-              lensId: machine.lens_id ?? null,
+              storeId: machine.store_id ?? null,
               coreName: machine.core_name ?? null,
               reachable: machine.reachable,
             })),
@@ -680,8 +680,8 @@ export default function ProjectsView() {
    *
    * It is a flag on the project's record, not a shutdown: nothing is stopped and
    * nothing is deleted, which is why the same button restores it and why it needs
-   * no confirmation step. The lens is the one that says what the project became,
-   * so the answer is checked instead of assumed: a lens too old for this write
+   * no confirmation step. The store is the one that says what the project became,
+   * so the answer is checked instead of assumed: a store too old for this write
    * (or one that answered 200 and changed nothing) must not leave the reader
    * looking at a tab that disagrees with the truth.
    */
@@ -703,7 +703,7 @@ export default function ProjectsView() {
       }
       const wanted = archived ? 'archived' : 'active';
       if (asString(body?.state, '') !== wanted) {
-        throw new Error(`the lens answered 200 but the project is still "${asString(body?.state, 'unreported')}"`);
+        throw new Error(`the store answered 200 but the project is still "${asString(body?.state, 'unreported')}"`);
       }
     },
     onSuccess: () => {
@@ -721,7 +721,7 @@ export default function ProjectsView() {
    * It is safe to be a one-column PATCH because the id is assigned rather than
    * derived: the URL, the board's cards, the workspaces and every session still
    * point at *this* project afterwards. The answer is checked against what was
-   * asked for, the same way the archive toggle checks `state` — a lens that
+   * asked for, the same way the archive toggle checks `state` — a store that
    * answered 200 without renaming must not leave the header claiming it did.
    *
    * The session rows keep a `project_name` snapshot, and the gateway rewrites it
@@ -748,7 +748,7 @@ export default function ProjectsView() {
         throw new Error(said || `${res.status} ${res.statusText}`.trim());
       }
       if (asString(body?.name, '') !== wanted) {
-        throw new Error(`the lens answered 200 but the project is called "${asString(body?.name, 'unreported')}"`);
+        throw new Error(`the store answered 200 but the project is called "${asString(body?.name, 'unreported')}"`);
       }
     },
     onSuccess: () => {
@@ -763,9 +763,9 @@ export default function ProjectsView() {
   // (the host) is the default; the path is ~/projects/<slug>.
   // This used once, when the form toggles to workspace mode.
   const defaultMachineId = useMemo(() => {
-    const first = (machines.data ?? []).find((m) => m.lensId !== null)?.lensId ?? null;
+    const first = (machines.data ?? []).find((m) => m.storeId !== null)?.storeId ?? null;
     // Fall back to any machine that has no watchtower id — likely the host itself.
-    return first ?? (machines.data ?? [])[0]?.lensId ?? 'vps';
+    return first ?? (machines.data ?? [])[0]?.storeId ?? 'vps';
   }, [machines.data]);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -813,28 +813,28 @@ export default function ProjectsView() {
   // speak this gateway's. The bridge is `watchtower_id` — the same trap that made
   // the first repo-less create answer `unknown_machine "vps"`.
   const gatewayMachineId = useMemo(() => {
-    const row = (machines.data ?? []).find((m) => m.lensId === machineId);
+    const row = (machines.data ?? []).find((m) => m.storeId === machineId);
     return row?.id ?? null;
   }, [machines.data, machineId]);
 
-  // The only machines a policy can name: the ones the lens knows by id.
+  // The only machines a policy can name: the ones the store knows by id.
   // A gateway machine without a `watchtower_id` cannot be preferred, so it is
   // not offered — a chip that can never be honoured is a lie with a tap target.
   const preferChoices = useMemo(() => {
-    const byLensId = new Map<string, string>();
+    const byStoreId = new Map<string, string>();
     for (const machine of machines.data ?? []) {
-      if (machine.lensId && !byLensId.has(machine.lensId)) {
-        byLensId.set(machine.lensId, machine.label);
+      if (machine.storeId && !byStoreId.has(machine.storeId)) {
+        byStoreId.set(machine.storeId, machine.label);
       }
     }
-    return [...byLensId].map(([id, label]) => ({ id, label }));
+    return [...byStoreId].map(([id, label]) => ({ id, label }));
   }, [machines.data]);
 
-  const togglePrefer = (lensId: string) => {
+  const togglePrefer = (storeId: string) => {
     setPrefer((current) =>
-      current.includes(lensId)
-        ? current.filter((id) => id !== lensId)
-        : [...current, lensId],
+      current.includes(storeId)
+        ? current.filter((id) => id !== storeId)
+        : [...current, storeId],
     );
   };
 
@@ -992,10 +992,10 @@ export default function ProjectsView() {
     () => new Map((machines.data ?? []).map((machine) => [machine.id, machine])),
     [machines.data],
   );
-  const machineByLensId = useMemo(() => {
+  const machineByStoreId = useMemo(() => {
     const map = new Map<string, MachineSummary>();
     for (const machine of machines.data ?? []) {
-      if (machine.lensId) map.set(machine.lensId, machine);
+      if (machine.storeId) map.set(machine.storeId, machine);
     }
     return map;
   }, [machines.data]);
@@ -1013,7 +1013,7 @@ export default function ProjectsView() {
   const now = useNow();
 
   const startInProject = (project: ProjectRow) => {
-    const target = newSessionTarget(project, machineByLensId);
+    const target = newSessionTarget(project, machineByStoreId);
     setMany({
       tab: 'sessions',
       // The compose form lives on the global sessions route today; the project
@@ -1126,7 +1126,7 @@ export default function ProjectsView() {
         project={open}
         sessions={sessionsByProject.get(open.id) ?? []}
         machineById={machineById}
-        machineByLensId={machineByLensId}
+        machineByStoreId={machineByStoreId}
         onOpenSession={(session) =>
           setMany({
             tab: 'sessions',
@@ -1216,7 +1216,7 @@ export default function ProjectsView() {
           type="button"
           onClick={() => (formOpen ? closeForm() : setFormOpen(true))}
           aria-expanded={formOpen}
-          title={formOpen ? 'close the form' : 'create a project in the lens'}
+          title={formOpen ? 'close the form' : 'create a project in the store'}
           className={cn(
             'hidden min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 text-xs lg:inline-flex',
             formOpen
@@ -1236,7 +1236,7 @@ export default function ProjectsView() {
           onClick={() => void projects.refetch()}
           disabled={projects.isFetching}
           aria-label="refresh projects"
-          title="read the lens again"
+          title="read the store again"
           className="hidden min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50 lg:inline-flex"
         >
           <RefreshCw className={cn('h-3.5 w-3.5', projects.isFetching && 'animate-spin')} />
@@ -1251,7 +1251,7 @@ export default function ProjectsView() {
             aria-haspopup="menu"
             aria-expanded={actionsOpen}
             aria-label="project actions"
-            title="create a project, or read the lens again"
+            title="create a project, or read the store again"
             className={cn(
               'inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
               actionsOpen && 'bg-accent text-foreground',
@@ -1286,7 +1286,7 @@ export default function ProjectsView() {
                   {formOpen ? 'cancel' : 'new project'}
                 </span>
                 <span className="text-[0.625rem] text-muted-foreground">
-                  {formOpen ? 'close the form without creating anything' : 'create a project in the lens'}
+                  {formOpen ? 'close the form without creating anything' : 'create a project in the store'}
                 </span>
               </button>
               <button
@@ -1306,7 +1306,7 @@ export default function ProjectsView() {
                   />
                   refresh projects
                 </span>
-                <span className="text-[0.625rem] text-muted-foreground">read the lens again</span>
+                <span className="text-[0.625rem] text-muted-foreground">read the store again</span>
               </button>
             </div>
           ) : null}
@@ -1376,9 +1376,9 @@ export default function ProjectsView() {
                   className={cn(inputClass, 'font-mono')}
                 >
                   {(machines.data ?? [])
-                    .filter((m) => m.lensId !== null)
+                    .filter((m) => m.storeId !== null)
                     .map((m) => (
-                      <option key={m.id} value={m.lensId!}>
+                      <option key={m.id} value={m.storeId!}>
                         {machineOptionLabel(m.label, liveness, m.id)}
                       </option>
                     ))}
@@ -1509,8 +1509,8 @@ export default function ProjectsView() {
                   onChange={(event) => setMachineId(event.target.value)}
                   className={cn(inputClass, 'font-mono')}
                 >
-                  {(machines.data ?? []).filter((m) => m.lensId !== null).map((m) => (
-                    <option key={m.id} value={m.lensId!}>
+                  {(machines.data ?? []).filter((m) => m.storeId !== null).map((m) => (
+                    <option key={m.id} value={m.storeId!}>
                       {machineOptionLabel(m.label, liveness, m.id)}
                     </option>
                   ))}
@@ -1565,7 +1565,7 @@ export default function ProjectsView() {
           <p className="flex items-start gap-2 text-xs font-medium text-destructive">
             <AlertTriangle aria-hidden="true" className="mt-px shrink-0" size={14} />
             <span className="min-w-0 break-words">
-              {unreachable ? 'the lens is not running on this host' : 'projects could not be read'}
+              {unreachable ? 'the store is not running on this host' : 'projects could not be read'}
             </span>
           </p>
           <p className="mt-1 break-words text-xs text-muted-foreground">{detail || 'no reason reported'}</p>
@@ -1594,7 +1594,7 @@ export default function ProjectsView() {
           <FolderGit2 className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
           <p className="text-sm">No projects yet.</p>
           <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
-            Projects live in the lens — this view reads what it reports, and creating one here
+            Projects live in the store — this view reads what it reports, and creating one here
             is the only thing it writes, through the gateway.
           </p>
         </div>
@@ -1713,13 +1713,13 @@ export default function ProjectsView() {
                         // no space yet therefore carries `· default` instead of
                         // reading as a checkout that is not there.
                         //
-                        // The chip keeps the lens id (`machine-a`), not the
+                        // The chip keeps the store id (`machine-a`), not the
                         // machine's long label (`machine-a` is lucky; `host.example
                         // (this server)` is not): a row is one line of mono
                         // chips and the label is in the title, the same word the
                         // machines page uses for it.
                         const here = placed.has(machineId);
-                        const label = machineByLensId.get(machineId)?.label ?? machineId;
+                        const label = machineByStoreId.get(machineId)?.label ?? machineId;
                         return (
                           <span
                             className={MACHINE_CHIP}
@@ -1784,7 +1784,7 @@ export default function ProjectsView() {
       ) : null}
 
       <p className="mt-2 text-xs text-muted-foreground">
-        Projects, workspaces and placement live in the lens; creating one above and archiving one on its
+        Projects, workspaces and placement live in the store; creating one above and archiving one on its
         page are the only things written from here, and only through the gateway. Starting and stopping a
         workspace is the move task, which does not exist yet.
       </p>

@@ -31,7 +31,7 @@ first step in any report is "does this still happen on `main`".
 - The file API's workspace boundary (a path must never escape the checkout it
   belongs to, including through a symlink).
 - Anything that lets a request reach a machine, a terminal, a transcript or the
-  lens that the credential should not reach.
+  store that the credential should not reach.
 - The one install this gateway runs (`pi install npm:pi-agents`) — it is an
   allowlist of exactly one, and anything else reaching a machine is a bug.
 
@@ -40,9 +40,9 @@ first step in any report is "does this still happen on `main`".
 - An authenticated user can run arbitrary commands on the fleet. That is what the
   app is for.
 - An authenticated user can read files inside a session's checkout.
-- The lens trusts loopback. `:5281` has no user model; it must never be published,
+- The store trusts loopback. `:5281` has no user model; it must never be published,
   and the code refuses to bind a non-loopback address without
-  `WATCHTOWER_LENS_TOKEN`.
+  `WATCHTOWER_STORE_TOKEN`.
 - `hc` and `pi` themselves. Report those upstream.
 
 ## Known limits, stated plainly

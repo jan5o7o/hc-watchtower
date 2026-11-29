@@ -18,7 +18,7 @@
 // Why it is *recorded* rather than read on demand: the file lives on the machine
 // that ran the agent, so a deleted checkout, a rotated log, a retired host or a
 // gateway cache reset takes the numbers with it. `sessionUsage` in `lifecycle.ts`
-// is what persists them, and the lens keeps the card's copy.
+// is what persists them, and the store keeps the card's copy.
 import { isLocalMachine, type MachineRow } from '../db';
 
 /** Shape of the contract's `RunUsage`; kept here so the gateway ships flat. */

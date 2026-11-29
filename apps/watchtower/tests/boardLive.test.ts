@@ -1,5 +1,5 @@
 /**
- * The board against a real lens: cards read, one derived run each, and the one
+ * The board against a real store: cards read, one derived run each, and the one
  * automatic move (`doing → review` on the agent's own claim) happening exactly
  * once — then not again, no matter how often the board is re-read.
  *
@@ -8,11 +8,11 @@
  * service that owns the cards, over the wire the gateway actually uses.
  *
  * ── what is REAL ───────────────────────────────────────────────────────────
- *   · a real lens process — `bun run src/main.ts` in `apps/watchtower-lens` —
+ *   · a real store process — `bun run src/main.ts` in `packages/store` —
  *     on 127.0.0.1, on a port the kernel picked, with its own SQLite file in a
  *     mkdtemp dir under `$HOME/.cache`. It never binds 5281 and never opens the
- *     live board (`~/apps/hc-watchtower-lens/data/watchtower.sqlite`); the DB
- *     path and the port are both handed to it in `WATCHTOWER_LENS_DB`/`_PORT`.
+ *     live board (`~/apps/hc-@watchtower/store/data/watchtower.sqlite`); the DB
+ *     path and the port are both handed to it in `WATCHTOWER_STORE_DB`/`_PORT`.
  *   · every card read and every write as HTTP: `POST /projects`, `POST /tasks`,
  *     `PATCH /tasks/:id`, `GET /tasks?project=` — the routes `readTasks`,
  *     `patchCard` and `startTask` in `server/main.ts` call, with the bodies and
@@ -52,9 +52,9 @@
  *     *decision* it applies is not copied: it is `handoffMoves`.
  *
  * What would make this test lie, and therefore what it asserts instead of just
- * "it passed": the move is proved to have *landed* (the lens's `updatedAt`
+ * "it passed": the move is proved to have *landed* (the store's `updatedAt`
  * moves and a fresh GET says `review`), so the later "no second move" cannot be
- * satisfied by a lens that ignored the write.
+ * satisfied by a store that ignored the write.
  *
  * The five tests are one scenario in order, not five independent cases: the move
  * is a state transition, and "it happens once" only means something if the same
@@ -76,7 +76,7 @@ import {
 import type { MachineRow } from '../server/db';
 import { readTranscript } from '../server/sessions/transcript';
 
-/** What a card is, as far as the lens is concerned (the `Task` the gateway types). */
+/** What a card is, as far as the store is concerned (the `Task` the gateway types). */
 interface Card {
   id: string;
   projectId: string;
@@ -95,13 +95,13 @@ interface BoardCard extends Card {
   run: CardRun;
 }
 
-const LENS_DIR = join(import.meta.dir, '..', '..', 'watchtower-lens');
+const STORE_DIR = join(import.meta.dir, '..', '..', '..', 'packages', 'store');
 const CACHE = process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache');
 
 /**
- * The lens's contract, as the gateway hardcodes it (`CONTRACT_VERSION` in
+ * The store's contract, as the gateway hardcodes it (`CONTRACT_VERSION` in
  * `server/main.ts` — a literal on purpose, because the release ships without
- * `node_modules`). Asserted below so a lens that bumps its contract fails
+ * `node_modules`). Asserted below so a store that bumps its contract fails
  * *here*, naming both numbers, instead of answering `502 contract_mismatch`
  * to a person later. This is W3's drift guard, at the smallest size that works.
  */
@@ -139,19 +139,19 @@ const FACTS = new Map<string, Facts>();
 const T0 = Date.now() - 600_000;
 
 let scratch = '';
-let lens: ReturnType<typeof Bun.spawn> | null = null;
+let store: ReturnType<typeof Bun.spawn> | null = null;
 let base = '';
 /** Every PATCH this test sent, so "exactly once" is counted, not described. */
 const patches: Array<{ id: string; body: Record<string, unknown>; at: number }> = [];
 
-// ── the lens, in its own process ──────────────────────────────────────────
+// ── the store, in its own process ──────────────────────────────────────────
 
 /**
  * A port nothing is listening on. Bound and released rather than guessed: the
- * gap between the release and the lens's bind is microseconds on loopback, and
+ * gap between the release and the store's bind is microseconds on loopback, and
  * the alternative (`port: 0` and parse the log line) would make the test depend
- * on a message. If someone else does win the race, the lens exits with
- * EADDRINUSE and `startLens` fails with its stderr, not with a timeout.
+ * on a message. If someone else does win the race, the store exits with
+ * EADDRINUSE and `startStore` fails with its stderr, not with a timeout.
  */
 function freePort(): number {
   const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
@@ -160,14 +160,14 @@ function freePort(): number {
   return port;
 }
 
-async function startLens(): Promise<{ url: string; proc: ReturnType<typeof Bun.spawn>; log: () => string }> {
+async function startStore(): Promise<{ url: string; proc: ReturnType<typeof Bun.spawn>; log: () => string }> {
   const port = freePort();
   // `bun src/main.ts` rather than `bun run src/main.ts`: the script form costs an
   // extra process layer, and this test is the one that has to boot a service
   // inside the suite's own CPU budget.
   const proc = Bun.spawn(['bun', 'src/main.ts'], {
-    cwd: LENS_DIR,
-    // The lens reads `WATCHTOWER_LENS_DB`, and `tests/preload.ts` already sets
+    cwd: STORE_DIR,
+    // The store reads `WATCHTOWER_STORE_DB`, and `tests/preload.ts` already sets
     // it into the suite's shared cache — so a child that merely inherited the
     // environment would open a database this file shares with every other test.
     // (Not hypothetical: it is how the first draft of this test passed once and
@@ -175,9 +175,9 @@ async function startLens(): Promise<{ url: string; proc: ReturnType<typeof Bun.s
     // is the guard that keeps the override honest.
     env: {
       ...process.env,
-      WATCHTOWER_LENS_HOST: '127.0.0.1',
-      WATCHTOWER_LENS_PORT: String(port),
-      WATCHTOWER_LENS_DB: join(scratch, 'watchtower.sqlite'),
+      WATCHTOWER_STORE_HOST: '127.0.0.1',
+      WATCHTOWER_STORE_PORT: String(port),
+      WATCHTOWER_STORE_DB: join(scratch, 'watchtower.sqlite'),
     },
     stdin: 'ignore',
     stdout: 'pipe',
@@ -201,13 +201,13 @@ async function startLens(): Promise<{ url: string; proc: ReturnType<typeof Bun.s
 
   const url = `http://127.0.0.1:${port}`;
   // 30 s, not 20: measured failing once at 20 s while the phone was building the
-  // SPA in the same minute (the same cold-start sensitivity the lens suite's own
+  // SPA in the same minute (the same cold-start sensitivity the store suite's own
   // 5 s default had). A boot timeout should say "this machine is busy", not
-  // "the lens is broken".
+  // "the store is broken".
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     if (proc.exitCode !== null) {
-      throw new Error(`the lens exited (${proc.exitCode}) before it served:\n${err || log}`);
+      throw new Error(`the store exited (${proc.exitCode}) before it served:\n${err || log}`);
     }
     try {
       const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1_000) });
@@ -218,10 +218,10 @@ async function startLens(): Promise<{ url: string; proc: ReturnType<typeof Bun.s
     await Bun.sleep(50);
   }
   proc.kill('SIGKILL');
-  throw new Error(`the lens never answered ${url}/health in 30 s:\n${err || log}`);
+  throw new Error(`the store never answered ${url}/health in 30 s:\n${err || log}`);
 }
 
-async function lensCall(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
+async function storeCall(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
   const res = await fetch(`${base}${path}`, {
     method,
     headers: body === undefined ? { accept: 'application/json' } : { 'content-type': 'application/json', accept: 'application/json' },
@@ -240,7 +240,7 @@ async function lensCall(method: string, path: string, body?: unknown): Promise<{
  */
 async function patchAsGateway(id: string, body: Record<string, unknown>): Promise<void> {
   patches.push({ id, body, at: Date.now() });
-  const res = await lensCall('PATCH', `/tasks/${id}`, body);
+  const res = await storeCall('PATCH', `/tasks/${id}`, body);
   if (res.status !== 200) throw new Error(`PATCH /tasks/${id} answered ${res.status}: ${JSON.stringify(res.body)}`);
 }
 
@@ -255,7 +255,7 @@ async function patchAsGateway(id: string, body: Record<string, unknown>): Promis
  */
 async function readBoard(projectId?: string): Promise<BoardCard[]> {
   const query = projectId ? `?project=${encodeURIComponent(projectId)}` : '';
-  const res = await lensCall('GET', `/tasks${query}`);
+  const res = await storeCall('GET', `/tasks${query}`);
   expect(res.status).toBe(200);
   const cards = res.body as Card[];
 
@@ -373,20 +373,20 @@ const SETUP_TIMEOUT = { timeout: 60_000 };
 
 beforeAll(async () => {
   scratch = mkdtempSync(join(CACHE, 'wt-board-live-'));
-  const started = await startLens();
-  lens = started.proc;
+  const started = await startStore();
+  store = started.proc;
   base = started.url;
 
-  const health = await lensCall('GET', '/health');
+  const health = await storeCall('GET', '/health');
   expect(health.status).toBe(200);
   const body = health.body as { ok: boolean; service: string; contract: number };
   expect(body.ok).toBe(true);
   expect(body.contract).toBe(GATEWAY_CONTRACT);
 
   // The child opens the database it was *told* to open, and says which one on
-  // the way up. Asserted rather than assumed: a lens that silently used its
+  // the way up. Asserted rather than assumed: a store that silently used its
   // default path would write this test's cards into a database shared with the
-  // rest of the suite (`tests/preload.ts` sets `WATCHTOWER_LENS_DB` for exactly
+  // rest of the suite (`tests/preload.ts` sets `WATCHTOWER_STORE_DB` for exactly
   // that reason), and the next run would fail on a project that already exists.
   const deadline = Date.now() + 2_000;
   let opened = '';
@@ -395,12 +395,12 @@ beforeAll(async () => {
     if (!opened) await Bun.sleep(20);
   }
   expect(opened).toStartWith(scratch);
-  // The service name is deliberately not pinned: the lens answers *something*
+  // The service name is deliberately not pinned: the store answers *something*
   // here, and the number that has to agree with the gateway is `contract`.
   expect(typeof body.service).toBe('string');
 
   // A repo-anchored project: the board is what is under test, not placement.
-  const project = await lensCall('POST', '/projects', {
+  const project = await storeCall('POST', '/projects', {
     name: 'board-live',
     repo: 'jan5o7o/board-live',
     notes: 'the W5 integration test',
@@ -409,7 +409,7 @@ beforeAll(async () => {
   ids.project = (project.body as { id: string }).id;
 
   const make = async (title: string, state: string): Promise<string> => {
-    const res = await lensCall('POST', '/tasks', {
+    const res = await storeCall('POST', '/tasks', {
       projectId: ids.project,
       title,
       brief: 'touch nothing outside the checkout',
@@ -475,21 +475,21 @@ beforeAll(async () => {
 }, SETUP_TIMEOUT);
 
 afterAll(async () => {
-  // Kill first, then remove: a live lens holding a WAL file would leave the
+  // Kill first, then remove: a live store holding a WAL file would leave the
   // directory non-empty on Android's already-awkward filesystem.
-  if (lens) {
-    lens.kill('SIGTERM');
-    const done = await Promise.race([lens.exited, Bun.sleep(2_000).then(() => 'timeout' as const)]);
-    if (done === 'timeout') lens.kill('SIGKILL');
+  if (store) {
+    store.kill('SIGTERM');
+    const done = await Promise.race([store.exited, Bun.sleep(2_000).then(() => 'timeout' as const)]);
+    if (done === 'timeout') store.kill('SIGKILL');
   }
   if (scratch) rmSync(scratch, { recursive: true, force: true });
 }, SETUP_TIMEOUT);
 
 // ── the assertions ────────────────────────────────────────────────────────
 
-describe('a project with cards, read through the lens', () => {
-  test('the lens serves the project and its board', async () => {
-    const projects = await lensCall('GET', '/projects');
+describe('a project with cards, read through the store', () => {
+  test('the store serves the project and its board', async () => {
+    const projects = await storeCall('GET', '/projects');
     expect(projects.status).toBe(200);
     const mine = (projects.body as Array<{ id: string; repo: string | null; anchor: string }>).find(
       (project) => project.id === ids.project,
@@ -497,7 +497,7 @@ describe('a project with cards, read through the lens', () => {
     expect(mine).toMatchObject({ id: ids.project, repo: 'jan5o7o/board-live', anchor: 'repo' });
 
     // The project-scoped read boardFor does, exactly as the board UI asks it.
-    const res = await lensCall('GET', `/tasks?project=${ids.project}`);
+    const res = await storeCall('GET', `/tasks?project=${ids.project}`);
     expect(res.status).toBe(200);
     const cardIds = [ids.claim, ids.blocked, ids.working, ids.backlog, ids.orphan].sort();
     expect((res.body as Card[]).map((card) => card.id).sort()).toEqual(cardIds);
@@ -576,9 +576,9 @@ describe('the one automatic move', () => {
     // person owns on the strength of an agent's sentence.
     expect(patches[0]!.body).toEqual({ state: 'review' });
 
-    // It landed. A lens that dropped the write would make every later
+    // It landed. A store that dropped the write would make every later
     // assertion below pass while nothing happened.
-    const stored = await lensCall('GET', `/tasks?project=${ids.project}`);
+    const stored = await storeCall('GET', `/tasks?project=${ids.project}`);
     const after = (stored.body as Card[]).find((card) => card.id === ids.claim)!;
     expect(after.state).toBe('review');
     expect(after.updatedAt).toBeGreaterThan(claimUpdatedAt);
@@ -600,7 +600,7 @@ describe('the one automatic move', () => {
       await applyHandoffs(again);
       expect(card.state).toBe('review');
       expect(patches).toHaveLength(1); // still the one PATCH from the first read
-      const fresh = (await lensCall('GET', `/tasks?project=${ids.project}`)).body as Card[];
+      const fresh = (await storeCall('GET', `/tasks?project=${ids.project}`)).body as Card[];
       const row = fresh.find((entry) => entry.id === ids.claim)!;
       expect(row.updatedAt).toBe(previous);
       previous = row.updatedAt;
@@ -624,7 +624,7 @@ describe('the one automatic move', () => {
     await applyHandoffs(cards);
     expect(patches).toHaveLength(1); // still only the review claim's move
 
-    const stored = (await lensCall('GET', `/tasks?project=${ids.project}`)).body as Card[];
+    const stored = (await storeCall('GET', `/tasks?project=${ids.project}`)).body as Card[];
     const blockedRow = stored.find((card) => card.id === ids.blocked)!;
     expect(blockedRow.state).toBe('doing');
     expect(blockedRow.updatedAt).toBe(blockedUpdatedAt);

@@ -1,10 +1,10 @@
 {
-  "name": "watchtower-lens",
+  "name": "@watchtower/store",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "The lens: durable orchestrator over a fleet of machines \u2014 projects, placements, runs. Truth layer behind the watchtower gateway.",
+  "description": "The store: durable store over a fleet of machines \u2014 projects, placements, runs. Truth layer behind the watchtower gateway.",
   "scripts": {
     "start": "bun run src/main.ts",
     "seed": "bun run scripts/seed.ts",

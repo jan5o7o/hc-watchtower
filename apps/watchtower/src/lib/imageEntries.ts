@@ -2,17 +2,17 @@
  * The images card is a list of *entries*, not a list of pictures.
  *
  * A screenshot rarely travels alone: a before and an after, the same screen at
- * three widths, the error and the log that explains it. The lens keeps the note
+ * three widths, the error and the log that explains it. The store keeps the note
  * above such a set as a `group` row (`project_meta`, type `group`) and every
  * picture names it in `groupId`, so one note and one removal cover the set —
- * see `apps/watchtower-lens/schema.sql` v12.
+ * see `packages/store/schema.sql` v12.
  *
  * A picture with no `groupId` is a lone image: it is the entry it always was,
  * and every picture added before entries existed reads that way. This module is
  * the read side of that rule, pure so the shape can be tested without a DOM.
  */
 
-/** The largest description the lens accepts for one entry (`MAX_GROUP_NOTE`). */
+/** The largest description the store accepts for one entry (`MAX_GROUP_NOTE`). */
 export const IMAGE_NOTE_MAX = 2000;
 
 /** The fields of a `project_meta` row this rule needs — not the whole row. */
@@ -44,7 +44,7 @@ export interface ImageEntry {
   group: boolean;
 }
 
-/** Position order, then time — the lens's own order within a type. */
+/** Position order, then time — the store's own order within a type. */
 function byPosition(a: MetaLike, b: MetaLike): number {
   return (a.position ?? 0) - (b.position ?? 0) || (a.createdAt ?? 0) - (b.createdAt ?? 0);
 }
@@ -60,7 +60,7 @@ function byPosition(a: MetaLike, b: MetaLike): number {
  *
  * A picture naming a group that is not on the project (a group removed in
  * another tab between two reads) is drawn as a lone picture rather than dropped:
- * a row the lens has must not vanish from the page that shows them.
+ * a row the store has must not vanish from the page that shows them.
  */
 export function imageEntries(meta: MetaLike[] | null | undefined): ImageEntry[] {
   const rows = meta ?? [];

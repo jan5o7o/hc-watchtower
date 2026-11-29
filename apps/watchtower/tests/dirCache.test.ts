@@ -9,7 +9,7 @@ import { lookupDirs, splitDirPath, clearDirCache, dirCacheStats } from '../src/l
 // directly. `bun test` loads every test file into ONE process, so a stub that is
 // installed and never removed is not a local detail: it is the environment every
 // later file sees. It cost a CI run — `boardLive.test.ts` does real HTTP against
-// a spawned lens, loaded after this file on the runner (different directory
+// a spawned store, loaded after this file on the runner (different directory
 // order than a dev checkout), and failed with `res.text is not a function` about
 // a response object that was never a Response.
 //

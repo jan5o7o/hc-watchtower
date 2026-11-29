@@ -98,7 +98,7 @@ export const MAX_SPACE_NOTE = 500;
  * Whether the directory exists, and whether it is empty, is the gateway's
  * question at anchor creation: it is the process that can ask a remote machine.
  * A related space is only recorded here — it is a checkout the caller already
- * has, and the lens does not touch the fleet.
+ * has, and the store does not touch the fleet.
  *
  * Returns null on success or an error string on refusal.
  */
@@ -131,8 +131,8 @@ export function validateSpacePath(path: string, allWorkspacePaths: string[]): st
   // sides are expanded — a space may have been recorded as `~/projects/x` and
   // the next one typed as `/home/<user>/projects/x` (or the other way round),
   // and comparing a literal `~` against a path is how two names for one folder
-  // both got recorded. The lens's own HOME stands in for the machine's, which is
-  // exact on the host the lens runs on and still a meaningful comparison between
+  // both got recorded. The store's own HOME stands in for the machine's, which is
+  // exact on the host the store runs on and still a meaningful comparison between
   // two `~/…` paths elsewhere.
   const home = process.env.HOME ?? '/home/user';
   const expand = (value: string) => (value.startsWith('~/') ? home + value.slice(1) : value).replace(/\/+$/, '');
@@ -200,7 +200,7 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 //
 // The watchtower gateway never opens it. It reads projects over the API in
 // contract.ts, because "one process owns a storage at a time" is a hard rule
-// for the orchestrator's durable storage too (DESIGN.md D4) and one habit is
+// for the store's durable storage too (DESIGN.md D4) and one habit is
 // cheaper than two.
 
 const SCHEMA_URL = new URL("../schema.sql", import.meta.url);

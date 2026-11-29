@@ -29,15 +29,15 @@ export function startServer() {
   const dbPath = readDbPath();
   const token = readToken();
 
-  // The lens has no user model: on loopback it is trusted because nothing but
+  // The store has no user model: on loopback it is trusted because nothing but
   // this host can reach it. Anywhere else it needs a shared secret, because the
   // thing behind this port is every project, every card, and each card's
   // `sessionId` — a lever on a live agent.
   if (!isLoopbackHost(hostname) && !token) {
     console.error(
-      `watchtower-lens: refusing to bind ${hostname} without a token — this port has no authentication ` +
+      `@watchtower/store: refusing to bind ${hostname} without a token — this port has no authentication ` +
         'and holds the whole board.\n' +
-        '  set WATCHTOWER_LENS_TOKEN (and the same value on the gateway), or bind 127.0.0.1.',
+        '  set WATCHTOWER_STORE_TOKEN (and the same value on the gateway), or bind 127.0.0.1.',
     );
     process.exit(1);
   }
@@ -61,12 +61,12 @@ export function startServer() {
   // Logged once, on the way up: the URL is what an operator pastes into a
   // proxy config, and the db path is what they check when data looks wrong.
   console.log(
-    `watchtower-lens listening on ${server.url.href} (db ${dbPath})` +
+    `@watchtower/store listening on ${server.url.href} (db ${dbPath})` +
       (token ? ' — token required' : ' — loopback only, no token'),
   );
 
   // The one clock in this process: a card that has been `done` for a day leaves
-  // the board by itself. It lives here, not in a gateway, because the lens is
+  // the board by itself. It lives here, not in a gateway, because the store is
   // the single writer and a gateway restart (or a closed browser) must not be
   // what decides whether the sweep runs. One boot sweep covers whatever happened
   // while the service was down — the cutoff is a timestamp, not a tick count, so
@@ -97,7 +97,7 @@ export function main(): void {
     startServer();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`watchtower-lens failed to start: ${message}`);
+    console.error(`@watchtower/store failed to start: ${message}`);
     // Set the code instead of exiting: no listener means the event loop drains
     // on its own, and a caller that imported main() still sees a return.
     process.exitCode = 1;
@@ -110,9 +110,9 @@ export function isLoopbackHost(host: string): boolean {
   return value === "127.0.0.1" || value === "::1" || value === "localhost" || value === "0:0:0:0:0:0:0:1";
 }
 
-/** The shared secret, when this lens is not on the gateway's host. */
+/** The shared secret, when this store is not on the gateway's host. */
 function readToken(): string | null {
-  return process.env.WATCHTOWER_LENS_TOKEN?.trim() || null;
+  return process.env.WATCHTOWER_STORE_TOKEN?.trim() || null;
 }
 
 /**
@@ -130,23 +130,32 @@ export function tokenMatches(presented: string | null, expected: string | null):
 }
 
 function readHost(): string {
-  const raw = process.env.WATCHTOWER_LENS_HOST?.trim();
+  const raw = process.env.WATCHTOWER_STORE_HOST?.trim();
   return raw ? raw : DEFAULT_HOST;
 }
 
 function readPort(): number {
-  const raw = process.env.WATCHTOWER_LENS_PORT?.trim();
+  const raw = process.env.WATCHTOWER_STORE_PORT?.trim();
   if (!raw) return DEFAULT_PORT;
   const port = Number(raw);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`WATCHTOWER_LENS_PORT must be an integer from 0 to 65535, got "${raw}"`);
+    throw new Error(`WATCHTOWER_STORE_PORT must be an integer from 0 to 65535, got "${raw}"`);
   }
   return port;
 }
 
 function readDbPath(): string {
-  const raw = process.env.WATCHTOWER_LENS_DB?.trim();
-  return raw ? raw : DEFAULT_DB;
+  const raw = process.env.WATCHTOWER_STORE_DB?.trim();
+  if (raw) return raw;
+  // The variable was named WATCHTOWER_LENS_DB before the module was renamed. Reading
+  // it here is what keeps an existing install on its own database instead of starting
+  // with an empty board; it warns so the env file can be fixed once.
+  const old = process.env.WATCHTOWER_LENS_DB?.trim();
+  if (old) {
+    console.warn('  db      WATCHTOWER_LENS_DB is the old name for WATCHTOWER_STORE_DB — rename it in the env file');
+    return old;
+  }
+  return DEFAULT_DB;
 }
 
 /**

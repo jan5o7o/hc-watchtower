@@ -13,7 +13,7 @@ project first. This file exists because that has already broken the app once.
 | **pi** | **1.5.x and 1.6.x** | the flags listed below, the JSONL session file, `--mode json` output, and the footer the model picker reads |
 | **Bun** | **1.4.5** (CI and the authoring host); `doctor.sh` warns below 1.4.0 | runs both processes; `bun:sqlite` is both databases; `bunfig.toml` pins `linker = "hoisted"` |
 | **Node** | **22** (CI) | the build (`tsc`, `vite`) — and it is `pi`'s own floor at **22.19** on every machine that runs agents |
-| **contract** | **4** | the gateway↔lens seam; see [`architecture.md`](./architecture.md) |
+| **contract** | **4** | the gateway↔store seam; see [`architecture.md`](./architecture.md) |
 | **OS** | Linux and macOS | Windows is untested: the gateway is Unix-shaped (ssh, unix sockets, `~`, systemd in the templates) |
 
 ### hc
@@ -65,8 +65,8 @@ regex matched **nothing** — a panel that renders empty rather than wrong.
 | hc | `GET /api/health` → `hc` | `{ok, version, status}` from `hc server status --json`, where `status` is one line of pid and live/finished counts. **Reported, never compared** |
 | pi, this host | `GET /api/health` → `pi` | `{ok, path, version, error, reason, machine}`, with three reasons kept apart: `missing`, `broken` (the file is there and does not run — the `#!/usr/bin/env node` shim with no node on the login PATH), `unreachable` (could not ask, which is not the same fact) |
 | pi, every machine | `GET /api/pi/audit` | per machine: `piPath`, `version`, and the `pi-agents` extension, as `present` / `absent` / `missing` / `unreachable` |
-| the lens | `GET /health` on `:5281`, and the gateway's boot log | `contract`, project and run counts. The gateway logs `contract 4` or a `CONTRACT MISMATCH` line; every card read validates shape and answers `502 contract_mismatch` with `expected`/`got` |
-| everything at once | `./doctor.sh` | Bun and Node versions, `hc --version`, each machine's core state, its ssh link, its `python3`, its `pi` through the login shell, the bind, the data dir, the lens's contract and the port |
+| the store | `GET /health` on `:5281`, and the gateway's boot log | `contract`, project and run counts. The gateway logs `contract 4` or a `CONTRACT MISMATCH` line; every card read validates shape and answers `502 contract_mismatch` with `expected`/`got` |
+| everything at once | `./doctor.sh` | Bun and Node versions, `hc --version`, each machine's core state, its ssh link, its `python3`, its `pi` through the login shell, the bind, the data dir, the store's contract and the port |
 
 Two honest gaps in the reporting: there is no Bun or Node version anywhere in the
 HTTP surface (they are facts about the host you installed on, and `doctor.sh` is
@@ -98,7 +98,7 @@ first, and the failure modes are worth naming plainly:
 | pi removes a flag | the session is created and dies immediately: the row goes `failed` with an exit code, the chat stays empty. The banner does **not** fire — `probePi` only checks that `--version` runs |
 | pi changes its JSONL or footer | usage and cost read as "not recorded", or the model picker shows nothing |
 | the provider is an extension and `-e` is wrong | with `--no-extensions`, pi does not error on an unknown provider; it silently uses a built-in one with a similar name. The only visible trace is the model in the custodian's log row |
-| the lens is on another contract | card reads answer `502 contract_mismatch` with the fields it expected and the shape it got; projects and sessions keep working |
+| the store is on another contract | card reads answer `502 contract_mismatch` with the fields it expected and the shape it got; projects and sessions keep working |
 
 None of these is a crash, which is the problem: each one degrades a panel rather
 than stopping a process.

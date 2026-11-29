@@ -37,7 +37,7 @@ export interface ApiOptions {
   tokenMatches?: (presented: string | null, expected: string | null) => boolean;
 }
 
-const SERVICE = "watchtower-lens";
+const SERVICE = "@watchtower/store";
 
 // Every response carries both: JSON is the only representation, and a cached
 // fleet is a lie about what is running right now.
@@ -1140,7 +1140,7 @@ export function createApi(
       const header = req.headers.get("authorization") ?? "";
       const presented = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : null;
       if (!tokenMatches(presented, expectedToken)) {
-        return json({ error: "unauthorized", detail: "this lens requires WATCHTOWER_LENS_TOKEN" }, 401);
+        return json({ error: "unauthorized", detail: "this store requires WATCHTOWER_STORE_TOKEN" }, 401);
       }
     }
 

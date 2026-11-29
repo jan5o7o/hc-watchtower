@@ -2,7 +2,7 @@
 #
 # A TEST FIXTURE, NOT A SUPPORTED DEPLOYMENT. See dev/fleet/README.md.
 #
-#   host        debian-slim + bun + node 22 + hc: the gateway AND the lens run
+#   host        debian-slim + bun + node 22 + hc: the gateway AND the store run
 #               here, on 5270 / 5281 inside this container.
 #   machine-a   a fleet machine with everything the gateway needs
 #   machine-b   the same, deliberately without python3
@@ -33,10 +33,10 @@ services:
       # The whole of this instance's state. A volume, not a mount of anything
       # the developer owns.
       WATCHTOWER_DATA: /data/watchtower
-      # The lens on the same container, the way dev and the deployments wire it.
-      WATCHTOWER_LENS_URL: http://127.0.0.1:5281
-      WATCHTOWER_LENS_PORT: "5281"
-      WATCHTOWER_LENS_DB: /data/lens/watchtower.sqlite
+      # The store on the same container, the way dev and the deployments wire it.
+      WATCHTOWER_STORE_URL: http://127.0.0.1:5281
+      WATCHTOWER_STORE_PORT: "5281"
+      WATCHTOWER_STORE_DB: /data/store/watchtower.sqlite
       PORT: "5270"
       # Bind the container's own interfaces, not its loopback: docker publishes
       # 15270 by forwarding to the container's eth0, and a gateway listening on
@@ -58,7 +58,7 @@ services:
       - ./.keys/id_ed25519:/keys/id_ed25519:ro
     ports:
       # Loopback only, and a port nothing else in this repo uses: 5270 is dev,
-      # 8075/8076 are stage and prod, 5281 is the host's shared lens. Open
+      # 8075/8076 are stage and prod, 5281 is the host's shared store. Open
       # http://127.0.0.1:15270/ to look at the build a scenario made.
       - "127.0.0.1:15270:5270"
     depends_on:

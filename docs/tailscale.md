@@ -1,14 +1,14 @@
 # Tailscale: a machine at home, your phone anywhere
 
 The shape this page is for: **one machine at home runs everything** — the gateway,
-the lens, the `hc` core and the agents — and **your phone is a browser on the same
+the store, the `hc` core and the agents — and **your phone is a browser on the same
 tailnet**. No port forward, no public surface, no certificate authority to wrangle
 unless you want a real one.
 
 ```
    phone (Tailscale)  ──WireGuard──►  home machine (Tailscale)
         Safari/Chrome                   gateway 127.0.0.1:5270
-                                        lens    127.0.0.1:5281
+                                        store    127.0.0.1:5281
                                         hc core ──► the machines that run pi
 ```
 
@@ -151,7 +151,7 @@ strip it and every write looks cross-site.
 | | |
 |---|---|
 | gateway | `HOST=100.x.y.z` (or loopback behind `tailscale serve`) · `:5270` |
-| **lens** | `127.0.0.1:5281` — **loopback only, always.** It has no authentication of its own, and a card's `sessionId` is a lever on a live agent |
+| **store** | `127.0.0.1:5281` — **loopback only, always.** It has no authentication of its own, and a card's `sessionId` is a lever on a live agent |
 | registry | `~/.local/share/watchtower/machines.json` (or wherever `WATCHTOWER_DATA` points) |
 | the core | `hc server status`. One per user; every terminal on that machine belongs to it |
 

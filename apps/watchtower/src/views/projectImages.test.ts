@@ -2,7 +2,7 @@
 //
 // The rule that decides what an entry is — a `group` row with its pictures under
 // it, or a lone picture — is pure and pinned in `src/lib/imageEntries.test.ts`,
-// and the writes are pinned where they run (`apps/watchtower-lens/src/
+// and the writes are pinned where they run (`packages/store/src/
 // server.test.ts`: the group row, the `?group=` upload, the edit, and a delete
 // that takes its pictures). What this file pins is the *wiring*: an add form that
 // writes both halves in order, an entry that is edited in place, and a removal
@@ -27,7 +27,7 @@ function imagesCard(): string {
 describe('the details tab’s images card', () => {
   test('adds an entry first, then its pictures under it', () => {
     const source = imagesCard();
-    // The note is a `group` row — one JSON write, with the type the lens knows.
+    // The note is a `group` row — one JSON write, with the type the store knows.
     expect(source).toMatch(/JSON\.stringify\(\{ type: 'group', label: title\.trim\(\) \|\| null, body: note\.trim\(\) \}\)/);
     // Every picture names it, so one note covers the set.
     expect(source).toMatch(/\?name=\$\{encodeURIComponent\(file\.name\)\}/);

@@ -5,7 +5,7 @@
     "target": null,
     "host_kind": "hc",
     "hc": null,
-    "lens_id": "vps",
+    "store_id": "vps",
     "session": null,
     "notes": "the hc core runs here; every other machine is dialed from this one"
   },
@@ -15,7 +15,7 @@
     "target": "machine-a",
     "host_kind": "hc",
     "hc": "machine-a",
-    "lens_id": "machine-a",
+    "store_id": "machine-a",
     "session": null,
     "notes": "added with: hc machine add machine-a --install"
   }

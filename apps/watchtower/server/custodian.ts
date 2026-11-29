@@ -20,8 +20,8 @@
 //     project's history.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HOME, lensBase } from './config';
-import { lensFetch } from './lens';
+import { HOME, storeBase } from './config';
+import { storeFetch } from './store';
 import { listMachines, recordCustodianLog } from './db';
 import { homeOf, listFleet, resolvePath, resolvePi, runHcText, statusOf } from './fleet/hc';
 import { listSessions } from './sessions/lifecycle';
@@ -71,7 +71,7 @@ interface WatchtowerProject {
     path: string | null;
     branch: string;
     state: string;
-    /** The one space a session starts in; absent on an older lens's read. */
+    /** The one space a session starts in; absent on an older store's read. */
     isDefault?: boolean;
   }>;
   placement: { ranked: string[] };
@@ -91,23 +91,23 @@ interface WatchtowerTask {
 /**
  * The machine a workspace lives on, as the name `hc --on` takes.
  *
- * The lens names machines by its own ids (`machine-a`, `vps`); hc knows the names
+ * The store names machines by its own ids (`machine-a`, `vps`); hc knows the names
  * they were added with (`machine-a-hc`, or no prefix at all for the core's own
  * host). The registry is the only place that holds both halves, so the join is
  * here — and `null` means "the core's own machine", which is what `--on` omits.
- * The id arrives as `machineId` from the lens (the registry calls it `lens_id`);
+ * The id arrives as `machineId` from the store (the registry calls it `store_id`);
  * it is matched against the machine row's `watchtower_id` column, which is the
  * cache's storage name for the same value.
  */
-function hcMachineFor(lensId: string | null | undefined): string | null {
-  if (!lensId) return null;
-  const row = listMachines().find((machine) => machine.watchtower_id === lensId && machine.enabled === 1);
+function hcMachineFor(storeId: string | null | undefined): string | null {
+  if (!storeId) return null;
+  const row = listMachines().find((machine) => machine.watchtower_id === storeId && machine.enabled === 1);
   return row?.hc_name ?? null;
 }
 
 async function readJson<T>(path: string): Promise<T | null> {
   try {
-    const res = await lensFetch(`${path}`, {
+    const res = await storeFetch(`${path}`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(3_000),
     });

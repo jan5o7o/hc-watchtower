@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # dev/fleet/scenarios/02-clean-install.sh — the whole install path on a machine
-# that has never had this app on it: `bun install`, `bun run build`, the lens on
-# :5281, the gateway on :5270, and what the gateway does when the lens is not
+# that has never had this app on it: `bun install`, `bun run build`, the store on
+# :5281, the gateway on :5270, and what the gateway does when the store is not
 # there.
 #
 # The claim under test: the four things a reasonably clean install has to get
@@ -12,10 +12,10 @@
 #   2. the SPA builds, and the built shell is what the gateway serves — the
 #      index.html on disk and the one in the HTTP body are the same build, and
 #      the chunk it names is fetchable;
-#   3. the lens answers /health with ok:true;
-#   4. with the lens stopped, GET /api/projects answers 502 `lens_unreachable`
+#   3. the store answers /health with ok:true;
+#   4. with the store stopped, GET /api/projects answers 502 `store_unreachable`
 #      instead of a 500, an empty list or a hang — the gateway's own refusal,
-#      not the lens's absence mistaken for "no projects".
+#      not the store's absence mistaken for "no projects".
 #
 # It deliberately does not touch the machine registry: that is scenario 01.
 #
@@ -35,22 +35,22 @@ say "start a fresh host container (throwaway volume: no cache, no node_modules, 
 compose down -v --remove-orphans >/dev/null 2>&1 || true
 up_detached host
 
-say "install, build, run the lens, run the gateway — and check what answers"
+say "install, build, run the store, run the gateway — and check what answers"
 compose exec -T -e FIXTURE_KEEP="${KEEP:-0}" -e FIXTURE_REV="$FIXTURE_REV" host bash -s <<'INNER'
 set -uo pipefail
 source /opt/fixture/scenario-lib.sh
 
 data="${WATCHTOWER_DATA:?WATCHTOWER_DATA is not set — this is not the fixture host container}"
-lens_pid=''
+store_pid=''
 gw_pid=''
 keep() { [[ "${FIXTURE_KEEP:-0}" == "1" ]]; }
 stop_children() {
   if keep; then
-    echo "FIXTURE_KEEP=1 — leaving the lens (pid ${lens_pid:-none}) and gateway (pid ${gw_pid:-none}) running"
+    echo "FIXTURE_KEEP=1 — leaving the store (pid ${store_pid:-none}) and gateway (pid ${gw_pid:-none}) running"
     return
   fi
   [[ -n "$gw_pid" ]] && kill "$gw_pid" 2>/dev/null || true
-  [[ -n "$lens_pid" ]] && kill "$lens_pid" 2>/dev/null || true
+  [[ -n "$store_pid" ]] && kill "$store_pid" 2>/dev/null || true
 }
 trap stop_children EXIT
 
@@ -100,30 +100,30 @@ else
   exit 1
 fi
 
-# ── 3. the lens ───────────────────────────────────────────────────────
-WATCHTOWER_LENS_PORT=5281 WATCHTOWER_LENS_DB=/data/lens/watchtower.sqlite \
-  bun apps/watchtower-lens/src/main.ts >/data/lens.log 2>&1 &
-lens_pid=$!
+# ── 3. the store ───────────────────────────────────────────────────────
+WATCHTOWER_STORE_PORT=5281 WATCHTOWER_STORE_DB=/data/store/watchtower.sqlite \
+  bun packages/store/src/main.ts >/data/store.log 2>&1 &
+store_pid=$!
 if wait_http http://127.0.0.1:5281/health 200 30; then
   fetch http://127.0.0.1:5281/health
-  lens_ok="$(json_get "$HTTP_BODY" 'd.get("ok")')"
-  check_eq "GET :5281/health ok" True "$lens_ok"
-  echo "  lens health: $HTTP_BODY"
+  store_ok="$(json_get "$HTTP_BODY" 'd.get("ok")')"
+  check_eq "GET :5281/health ok" True "$store_ok"
+  echo "  store health: $HTTP_BODY"
 else
-  bad "the lens never answered :5281/health (30s)"
-  tail -20 /data/lens.log | sed 's/^/  | /'
+  bad "the store never answered :5281/health (30s)"
+  tail -20 /data/store.log | sed 's/^/  | /'
   summary
   exit 1
 fi
-if [[ -f /data/lens/watchtower.sqlite ]]; then
-  ok "the lens wrote its database into the throwaway volume (/data/lens/watchtower.sqlite)"
+if [[ -f /data/store/watchtower.sqlite ]]; then
+  ok "the store wrote its database into the throwaway volume (/data/store/watchtower.sqlite)"
 else
-  bad "no lens database under /data — it wrote somewhere this fixture does not own"
+  bad "no store database under /data — it wrote somewhere this fixture does not own"
 fi
 
 # ── the gateway ───────────────────────────────────────────────────────
 t0=$SECONDS
-PORT=5270 WATCHTOWER_LENS_URL=http://127.0.0.1:5281 \
+PORT=5270 WATCHTOWER_STORE_URL=http://127.0.0.1:5281 \
   bun apps/watchtower/server/main.ts >/data/gateway.log 2>&1 &
 gw_pid=$!
 if wait_http http://127.0.0.1:5270/api/health 200 60; then
@@ -163,24 +163,24 @@ case "${HTTP_TYPE:-}" in
   *) bad "GET $asset answered with content-type '${HTTP_TYPE:-none}'" ;;
 esac
 
-# ── 5. the lens going away is a refusal, not an empty list ────────────
+# ── 5. the store going away is a refusal, not an empty list ────────────
 fetch http://127.0.0.1:5270/api/projects
-check_eq "GET /api/projects with the lens up" 200 "$HTTP_CODE"
-check_contains "GET /api/projects with the lens up answers projects" '[' "$HTTP_BODY"
+check_eq "GET /api/projects with the store up" 200 "$HTTP_CODE"
+check_contains "GET /api/projects with the store up answers projects" '[' "$HTTP_BODY"
 
-kill "$lens_pid" 2>/dev/null || true
-wait "$lens_pid" 2>/dev/null || true
-lens_pid=''
+kill "$store_pid" 2>/dev/null || true
+wait "$store_pid" 2>/dev/null || true
+store_pid=''
 for _ in $(seq 1 40); do
   fetch http://127.0.0.1:5281/health
   [[ "$HTTP_CODE" == 000 ]] && break
   sleep 0.25
 done
-ok "the lens is stopped (:5281 no longer answers)"
+ok "the store is stopped (:5281 no longer answers)"
 
 fetch http://127.0.0.1:5270/api/projects
-check_eq "GET /api/projects with the lens stopped" 502 "$HTTP_CODE"
-check_eq "  ...and says why" lens_unreachable "$(json_get "$HTTP_BODY" 'd.get("error")')"
+check_eq "GET /api/projects with the store stopped" 502 "$HTTP_CODE"
+check_eq "  ...and says why" store_unreachable "$(json_get "$HTTP_BODY" 'd.get("error")')"
 echo "  body: $HTTP_BODY"
 
 echo "--- gateway boot log (first 20 lines) ---"

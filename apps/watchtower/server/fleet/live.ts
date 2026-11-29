@@ -71,13 +71,13 @@ export interface LiveMachine {
    */
   registry: boolean;
   /**
-   * This machine's id in the lens (`watchtower_id`), the spelling a project's
+   * This machine's id in the store (`watchtower_id`), the spelling a project's
    * workspace row uses. Null for a core-only machine, which has no registry row
    * and therefore cannot own a project. The one bridge between the two
    * vocabularies, shipped here so a reader can join a project's space to the
    * machine card without a second read.
    */
-  lens_id: string | null;
+  store_id: string | null;
   /**
    * The core's own name for the machine (`--on` takes it, addresses are prefixed
    * with it), or null for the core's own host. Named explicitly rather than
@@ -203,7 +203,7 @@ export async function machineLivePayload(): Promise<MachineLivePayload> {
         core: line ? { state: line.state, version: line.version, target: line.target, via: Boolean(line.via), temporary: Boolean(line.temporary) } : null,
         last_seen: row.last_seen,
         registry: true,
-        lens_id: row.watchtower_id,
+        store_id: row.watchtower_id,
         core_name: row.hc_name,
         notes: row.notes,
         terminal_count: 0,
@@ -224,7 +224,7 @@ export async function machineLivePayload(): Promise<MachineLivePayload> {
         core: null,
         last_seen: row.last_seen,
         registry: true,
-        lens_id: row.watchtower_id,
+        store_id: row.watchtower_id,
         core_name: row.hc_name,
         notes: row.notes,
         terminal_count: 0,
@@ -249,7 +249,7 @@ export async function machineLivePayload(): Promise<MachineLivePayload> {
         core: { state: line.state, version: line.version, target: line.target, via: Boolean(line.via), temporary: Boolean(line.temporary) },
         last_seen: row.last_seen,
         registry: true,
-        lens_id: row.watchtower_id,
+        store_id: row.watchtower_id,
         core_name: row.hc_name,
         notes: row.notes,
         terminal_count: terminals.length,
@@ -285,7 +285,7 @@ export async function machineLivePayload(): Promise<MachineLivePayload> {
       core: line ? { state: line.state, version: line.version, target: line.target, via: Boolean(line.via), temporary: Boolean(line.temporary) } : null,
       last_seen: Date.now(),
       registry: true,
-      lens_id: row.watchtower_id,
+      store_id: row.watchtower_id,
       core_name: row.hc_name,
       notes: row.notes,
       terminal_count: terminals.length,
@@ -317,7 +317,7 @@ export async function machineLivePayload(): Promise<MachineLivePayload> {
         core: { state: c.state, version: c.version, target: c.target, via: Boolean(c.via), temporary: Boolean(c.temporary) },
         last_seen: Date.now(),
         registry: false,
-        lens_id: null,
+        store_id: null,
         core_name: c.name,
         // No registry row, so there is no registry prose about it either.
         notes: null,

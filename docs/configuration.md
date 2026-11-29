@@ -3,11 +3,11 @@
 Every environment variable the two processes read, with its default, what it does,
 and what breaks when it is wrong — then the two things that are *not* environment
 variables and never will be: the machine registry file and the prompts table. The
-gateway and the lens are separate processes with separate variables, and the two
-`WATCHTOWER_LENS_*` groups below are the seam between them. Nothing here is
+gateway and the store are separate processes with separate variables, and the two
+`WATCHTOWER_STORE_*` groups below are the seam between them. Nothing here is
 required: a gateway with an empty environment starts, on loopback, with auth off,
 with one machine — the host it runs on — and every project route answering
-`502 lens_unreachable` until a lens exists.
+`502 store_unreachable` until a store exists.
 
 Related: [`getting-started.md`](./getting-started.md) is the first install;
 [`deployment.md`](./deployment.md) is requirements, topologies and exposure.
@@ -62,14 +62,14 @@ What the credential grants, stated plainly: start an agent in any checkout on an
 machine in the fleet, read any file inside those checkouts, type into any
 terminal, and edit the prompts sent to those agents. Treat it like an ssh key.
 
-### Lens — the gateway's side
+### Store — the gateway's side
 
 | variable | default | what it does | when it is wrong |
 |---|---|---|---|
-| `WATCHTOWER_LENS_URL` | `http://127.0.0.1:5281` | where the lens is. Read per request, so an unset value is not a boot decision | every `/api/projects*` and `/api/tasks*` route answers `502 lens_unreachable`; the rest of the app keeps working |
-| `WATCHTOWER_LENS_TOKEN` | unset | bearer token attached to every forward — the shared secret of a split-host install | required on both sides when the lens is not on loopback, or the lens refuses to start |
+| `WATCHTOWER_STORE_URL` | `http://127.0.0.1:5281` | where the store is. Read per request, so an unset value is not a boot decision | every `/api/projects*` and `/api/tasks*` route answers `502 store_unreachable`; the rest of the app keeps working |
+| `WATCHTOWER_STORE_TOKEN` | unset | bearer token attached to every forward — the shared secret of a split-host install | required on both sides when the store is not on loopback, or the store refuses to start |
 
-A contract mismatch is a third answer, not a broken lens:
+A contract mismatch is a third answer, not a broken store:
 `502 {error: "contract_mismatch", expected, got}`. The gateway is written against
 **contract 4**.
 
@@ -122,21 +122,21 @@ line when it is missing.
 
 ---
 
-## The lens — `apps/watchtower-lens`
+## The store — `packages/store`
 
-The lens has no user model. On loopback it is trusted because nothing but this
+The store has no user model. On loopback it is trusted because nothing but this
 host can reach it; anywhere else it needs a shared secret, because the thing
 behind the port is every project, every card, and each card's `sessionId` — a
 lever on a live agent.
 
 | variable | default | what it does | when it is wrong |
 |---|---|---|---|
-| `WATCHTOWER_LENS_HOST` | `127.0.0.1` | the lens's bind address | a non-loopback value with no `WATCHTOWER_LENS_TOKEN` is a **refusal to start**, with the reason printed |
-| `WATCHTOWER_LENS_PORT` | `5281` | its port | anything but an integer 0–65535 throws at boot; a different port means the gateway's `WATCHTOWER_LENS_URL` no longer matches |
-| `WATCHTOWER_LENS_DB` | `./data/watchtower.sqlite`, relative to `apps/watchtower-lens` | the board's SQLite: projects, spaces, cards, runs. **The only copy of the truth** | pointing it at a new path boots an empty board and orphans the old file — back this up before any upgrade |
-| `WATCHTOWER_LENS_TOKEN` | unset | the shared secret, compared in constant time; the gateway sends it as `Authorization: Bearer …` | set on one process only: every forward answers 401 |
+| `WATCHTOWER_STORE_HOST` | `127.0.0.1` | the store's bind address | a non-loopback value with no `WATCHTOWER_STORE_TOKEN` is a **refusal to start**, with the reason printed |
+| `WATCHTOWER_STORE_PORT` | `5281` | its port | anything but an integer 0–65535 throws at boot; a different port means the gateway's `WATCHTOWER_STORE_URL` no longer matches |
+| `WATCHTOWER_STORE_DB` | `./data/watchtower.sqlite`, relative to `packages/store` | the board's SQLite: projects, spaces, cards, runs. **The only copy of the truth** | pointing it at a new path boots an empty board and orphans the old file — back this up before any upgrade |
+| `WATCHTOWER_STORE_TOKEN` | unset | the shared secret, compared in constant time; the gateway sends it as `Authorization: Bearer …` | set on one process only: every forward answers 401 |
 
-Migrations run on open and are forward-only. The lens sweeps `done` cards older
+Migrations run on open and are forward-only. The store sweeps `done` cards older
 than 24 hours into the archive once a minute; neither number is configurable (see
 the last section).
 
@@ -160,7 +160,7 @@ is the copyable form:
     "target": null,
     "host_kind": "hc",
     "hc": null,
-    "lens_id": "local",
+    "store_id": "local",
     "session": null,
     "notes": "the hc core runs here; every other machine is dialed from this one"
   },
@@ -170,7 +170,7 @@ is the copyable form:
     "target": "machine-a",
     "host_kind": "hc",
     "hc": "machine-a",
-    "lens_id": "machine-a",
+    "store_id": "machine-a",
     "session": null,
     "notes": "added with: hc machine add machine-a --install"
   }
@@ -183,7 +183,7 @@ is the copyable form:
 | `label` | what the card draws |
 | `target` | the **gateway's** ssh spelling (`machine-a`, `deploy@machine-a`); `null` for the core's own host |
 | `hc` | the machine's name in the core, the string `--on` takes; `null` for the core's own machine, whose terminals carry no prefix |
-| `lens_id` | this machine's id **in the lens** (the board's machine id) — the only key read for it, with no fallback |
+| `store_id` | this machine's id **in the store** (the board's machine id) — the only key read for it, with no fallback |
 | `host_kind` | `"hc"`: the fleet backend is herdr-core |
 | `session` | carried into the machine row; no feature reads it today |
 | `notes` | free text, shown in that machine's `details` tab |
@@ -191,7 +191,7 @@ is the copyable form:
 The rules, all of which are enforced rather than documented-and-hoped:
 
 - **No registry at all derives this host and nothing else** — one row, id `local`,
-  named from the hostname, no ssh target (`null`) and no lens id. The core's own
+  named from the hostname, no ssh target (`null`) and no store id. The core's own
   machines still appear
   in the machines view, flagged `register me`, and a machine is registered from its
   own card.
@@ -203,9 +203,9 @@ The rules, all of which are enforced rather than documented-and-hoped:
 - **A missing file is ordinary** — a fresh install, or `WATCHTOWER_MACHINES`
   naming `machines.json` before the machines page has written one. It derives
   this host and says so.
-- **A row with no `lens_id` is warned about at boot**, by machine id, because a
+- **A row with no `store_id` is warned about at boot**, by machine id, because a
   project cannot be placed on a machine the board has no id for. There is no
-  fallback to another key: a registry written under an older name yields no lens
+  fallback to another key: a registry written under an older name yields no store
   id at all rather than a second name for one machine.
 - **Rows are added and updated, never removed.** Taking a machine out of the file
   leaves its row in the cache; delete the row, or the cache.
@@ -278,7 +278,7 @@ an omission.
   and 60 s per dictation clip, and each prompt's own `maxChars`. They are the
   shape of a page that has to stay usable, not preferences.
 - **The archive clock** — a card in `done` for 24 hours leaves the board by
-  itself, swept once a minute in the lens, because the lens is the single writer.
+  itself, swept once a minute in the store, because the store is the single writer.
   Restoring a card counts as a touch, so it gets another full day. Note that
   `BOARD_TICK_MS=0` switches off the *gateway's* sweep (hand-offs, queues,
   settlement) and not this one.
@@ -293,10 +293,10 @@ an omission.
   log, no per-project permissions.
 - **The palettes and fonts** — a client preference per browser, stored locally
   and applied before first paint. They never reach the server.
-- **Two processes** — the lens is a second process by design, not a mode of the
-  gateway. One lens per host, any number of gateways.
+- **Two processes** — the store is a second process by design, not a mode of the
+  gateway. One store per host, any number of gateways.
 - **Migrations** — forward-only, in both SQLite files. There is no downgrade
-  path; back up the lens before an upgrade.
+  path; back up the store before an upgrade.
 
 ---
 

@@ -64,15 +64,15 @@ describe('the machine palette', () => {
 
 describe('one colour per machine', () => {
   const fleet: MachineIds[] = [
-    { id: 'local', lensId: 'vps' },
-    { id: 'pop', lensId: 'machine-b' },
-    { id: 'mini', lensId: 'mini' },
-    { id: 'm4', lensId: 'machine-d' },
+    { id: 'local', storeId: 'vps' },
+    { id: 'pop', storeId: 'machine-b' },
+    { id: 'mini', storeId: 'mini' },
+    { id: 'm4', storeId: 'machine-d' },
   ];
 
   test('a fleet of machines gets distinct colours', () => {
     const colors = machineColorMap(fleet);
-    const assigned = fleet.map((machine) => colors.get(machine.lensId ?? machine.id));
+    const assigned = fleet.map((machine) => colors.get(machine.storeId ?? machine.id));
     expect(new Set(assigned).size).toBe(fleet.length);
   });
 
@@ -89,29 +89,29 @@ describe('one colour per machine', () => {
       expect(backward.get(machine.id)).toBe(forward.get(machine.id));
     }
     // Sorted keys, so the first slot belongs to the alphabetically first key.
-    expect(machineColorMap([{ id: 'zz', lensId: null }]).get('zz')).toBe(machineColorAt(0));
+    expect(machineColorMap([{ id: 'zz', storeId: null }]).get('zz')).toBe(machineColorAt(0));
   });
 
-  test('a core-only machine has no lens id and is still coloured', () => {
-    const colors = machineColorMap([{ id: 'core:scratch', lensId: null }]);
+  test('a core-only machine has no store id and is still coloured', () => {
+    const colors = machineColorMap([{ id: 'core:scratch', storeId: null }]);
     expect(colors.get('core:scratch')).toBe(machineColorAt(0));
   });
 
   test('a core-only machine answers to the core name a project may name it by', () => {
-    // No registry row, so no lens id here — but the lens may still hold a space
+    // No registry row, so no store id here — but the store may still hold a space
     // on `machine-b`, and the card on the machines page has a colour already.
     const colors = machineColorMap([
-      { id: 'local', lensId: 'vps' },
-      { id: 'core:machine-b', lensId: null, coreName: 'machine-b' },
+      { id: 'local', storeId: 'vps' },
+      { id: 'core:machine-b', storeId: null, coreName: 'machine-b' },
     ]);
     expect(colors.get('machine-b')).toBe(colors.get('core:machine-b'));
   });
 
-  test('a registered machine\'s lens id is not stolen by another row\'s core name', () => {
+  test('a registered machine\'s store id is not stolen by another row\'s core name', () => {
     const colors = machineColorMap([
-      { id: 'local', lensId: 'vps' },
-      { id: 'pop', lensId: 'machine-b', coreName: 'machine-c' },
-      { id: 'core:machine-c', lensId: null, coreName: 'machine-c' },
+      { id: 'local', storeId: 'vps' },
+      { id: 'pop', storeId: 'machine-b', coreName: 'machine-c' },
+      { id: 'core:machine-c', storeId: null, coreName: 'machine-c' },
     ]);
     // Sorted canonical keys: `core:machine-c`, `machine-b`, `vps`.
     expect(colors.get('core:machine-c')).toBe(machineColorAt(0));
@@ -120,14 +120,14 @@ describe('one colour per machine', () => {
   });
 
   test('a canonical key wins over an alias that spells the same string', () => {
-    // `machine-b` is one machine's gateway id and another's lens id. The lens id is
+    // `machine-b` is one machine's gateway id and another's store id. The store id is
     // what the assignment was made for, so the alias must not steal its colour.
     const colors = machineColorMap([
-      { id: 'machine-b', lensId: 'lens-a' },
-      { id: 'other', lensId: 'machine-b' },
+      { id: 'machine-b', storeId: 'alias-a' },
+      { id: 'other', storeId: 'machine-b' },
     ]);
-    // Sorted canonical keys: `lens-a`, then `machine-b`.
-    expect(colors.get('lens-a')).toBe(machineColorAt(0));
+    // Sorted canonical keys: `store-a`, then `machine-b`.
+    expect(colors.get('alias-a')).toBe(machineColorAt(0));
     expect(colors.get('machine-b')).toBe(machineColorAt(1));
     // …and the second machine's gateway id is an alias of that same colour.
     expect(colors.get('other')).toBe(machineColorAt(1));

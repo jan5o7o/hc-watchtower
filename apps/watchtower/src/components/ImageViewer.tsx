@@ -105,7 +105,7 @@ export default function ImageViewer({ images, index, onIndex, onClose }: ImageVi
               {current.entryTitle ? ` · ${current.label}` : ''}
             </p>
           </div>
-          {/* The picture as the lens stores it — the one thing the viewer cannot
+          {/* The picture as the store stores it — the one thing the viewer cannot
               do itself is put the file somewhere else (a bug report, a message). */}
           <a
             href={current.url}

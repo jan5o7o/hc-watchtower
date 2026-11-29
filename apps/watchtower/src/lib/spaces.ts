@@ -1,9 +1,9 @@
 // A project's spaces: where its folders are, and which one a session starts in.
 //
-// A space is a machine and the folder the project lives in on it. The lens marks
+// A space is a machine and the folder the project lives in on it. The store marks
 // exactly one of them the default; the rest are related — the iOS tree, an older
 // clone, the folder on the laptop — and each may carry a note saying what it is
-// for. The marker lives in the lens because two readers ask the same question
+// for. The marker lives in the store because two readers ask the same question
 // (the compose form and a card's start), and two copies of the rule would be two
 // answers to where work begins.
 
@@ -15,15 +15,15 @@ export interface SpaceLike {
   /** Epoch ms; the fallback that predates the marker is "the newest one". */
   createdAt?: number | null;
   note?: string | null;
-  /** Absent on an older lens's read, which must mean "not marked", not "error". */
+  /** Absent on an older store's read, which must mean "not marked", not "error". */
   isDefault?: boolean | null;
 }
 
 /**
  * The space a session starts in.
  *
- * The lens's marker wins. A project whose spaces predate it — or a read from a
- * lens that does not carry the field — falls back to the newest space, which is
+ * The store's marker wins. A project whose spaces predate it — or a read from a
+ * store that does not carry the field — falls back to the newest space, which is
  * exactly what "the default" meant before anybody could choose one. No spaces
  * means `null`, and the caller says so; that is not an error either.
  */
@@ -31,7 +31,7 @@ export function defaultSpace<T extends SpaceLike>(spaces: readonly T[]): T | nul
   if (spaces.length === 0) return null;
   const marked = spaces.find((space) => space.isDefault === true);
   if (marked) return marked;
-  // The lens lists spaces in creation order, so the last one is the newest.
+  // The store lists spaces in creation order, so the last one is the newest.
   // Sorted by `createdAt` where it is known, because a caller may have built the
   // list itself (a space added a moment ago is not in the read yet).
   return spaces.reduce((newest, space) =>
@@ -43,7 +43,7 @@ export function defaultSpace<T extends SpaceLike>(spaces: readonly T[]): T | nul
  * A path as it is submitted: trimmed, with no trailing slash (but `/` stays `/`).
  *
  * The add form lets a folder be *browsed into* (`~/projects/x/` lists what is
- * under it), so the field may carry a slash the lens would then store verbatim —
+ * under it), so the field may carry a slash the store would then store verbatim —
  * one folder with two spellings is exactly what its overlap check exists to
  * prevent.
  */
@@ -53,16 +53,16 @@ export function cleanSpacePath(value: string): string {
   return trimmed.replace(/\/+$/, '');
 }
 
-/** Why a path cannot be added: the lens refuses all three. */
+/** Why a path cannot be added: the store refuses all three. */
 export type PathClash = 'same' | 'inside' | 'contains' | null;
 
 /**
  * Prefixes and segments that are not a place for a checkout, mirrored from the
- * lens's `FORBIDDEN_PATH_PREFIXES` / `FORBIDDEN_PATH_SEGMENTS` so the picker does
+ * store's `FORBIDDEN_PATH_PREFIXES` / `FORBIDDEN_PATH_SEGMENTS` so the picker does
  * not offer a folder the form would then refuse.
  *
  * `node_modules` and `dist` are the ones a listing actually meets — they are real
- * directories under every checkout, so `~/projects` is full of them. The lens
+ * directories under every checkout, so `~/projects` is full of them. The store
  * matches those segments with both slashes (`/node_modules/`), which lets a path
  * that *ends* in one through; here the segment itself is compared, because build
  * output is not a checkout however it is spelled.
@@ -71,9 +71,9 @@ const FORBIDDEN_SPACE_PREFIXES = ['/tmp', '/var/tmp', '/run'];
 const FORBIDDEN_SPACE_SEGMENTS = ['node_modules', 'dist'];
 
 /**
- * Why a path is not a place for a checkout, in the lens's own terms, or null.
+ * Why a path is not a place for a checkout, in the store's own terms, or null.
  *
- * The words differ from the lens's on purpose: this one is not an error message,
+ * The words differ from the store's on purpose: this one is not an error message,
  * it is the reason a row is missing from a list.
  */
 export function spacePathForbidden(path: string): string | null {
@@ -96,7 +96,7 @@ export function spacePathForbidden(path: string): string | null {
 /**
  * Whether a path would collide with a space the project already has.
  *
- * The lens is the authority (`validateSpacePath` in `registry.ts`) and it expands
+ * The store is the authority (`validateSpacePath` in `registry.ts`) and it expands
  * `~` against its own HOME, so a `~/x` and a `/home/someone/x` that name one
  * folder are its call to make — here the two are simply not compared, which can
  * under-report and never invents a conflict. What it is for is the suggestion
@@ -127,7 +127,7 @@ export interface PathSeed {
 /**
  * The same folder, spelled so it travels to another machine.
  *
- * The lens holds the address, not the machine: `validateSpacePath` refuses a path
+ * The store holds the address, not the machine: `validateSpacePath` refuses a path
  * that equals (or nests inside, or contains) *any* space it already has, on any
  * machine. So the copy that can be offered is the one spelled *differently* —
  * which is exactly what porting an absolute path to `~/projects/<tail>` does for
@@ -163,7 +163,7 @@ export function spacePathSeeds(input: {
   /** The project's slug — what a checkout of it is called on disk. */
   slug: string;
   spaces: readonly SpaceLike[];
-  /** The lens id of the machine being added to. */
+  /** The store id of the machine being added to. */
   machineId: string;
   /** A machine id as a person reads it, for the reason line. */
   labelFor?: (machineId: string) => string;
@@ -196,7 +196,7 @@ export function spacePathSeeds(input: {
 }
 
 /**
- * Everything that is not the default, in the order the lens lists them.
+ * Everything that is not the default, in the order the store lists them.
  *
  * A related space is still a real checkout — it can be opened, and it can be
  * *made* the default — so this is a grouping, never a filter on what counts.

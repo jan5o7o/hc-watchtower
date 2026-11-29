@@ -86,8 +86,8 @@ request, from the machines page — `pi install npm:pi-agents`.
 3. Give the gateway its own ssh path per machine ([`machine-access.md`](./machine-access.md)).
 4. `./install.sh` (asks six questions, writes nothing until you confirm), then
    `./doctor.sh` — it reports `pi` *running vs merely present*, the missing ssh
-   link, and the one lens per host.
-5. Registry rows are `host_kind: "hc"` with a `hc` name and a `lens_id`. There is
+   link, and the one store per host.
+5. Registry rows are `host_kind: "hc"` with a `hc` name and a `store_id`. There is
    no profile field to fill in, and no socket path to point at.
 
 Words for the nouns above — *terminal, session, card, run, space* — are in

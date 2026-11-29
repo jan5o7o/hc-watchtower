@@ -41,7 +41,7 @@ const VOCABULARY = [
   'herdr',
   'hc',
   'pi',
-  'the lens',
+  'the store',
   'custodian',
   'workspace',
   'session',

@@ -1,11 +1,11 @@
 // The cards, read for the one fact a session row needs: which session a card
 // started.
 //
-// `/api/tasks` is a plain forward to the lens. Deliberately not `/api/board`:
+// `/api/tasks` is a plain forward to the store. Deliberately not `/api/board`:
 // that read joins each card to hc, applies hand-offs and can start a queued
 // card, and none of that belongs on a page whose only question is "what kind of
 // session is this row". The pointer (`sessionId`) already lives on the card, so
-// this is a projection of the lens's truth, not a second copy of it: a deleted
+// this is a projection of the store's truth, not a second copy of it: a deleted
 // card stops claiming a session, and a run started before this list had icons
 // is still a task run.
 import { useMemo } from 'react';
@@ -38,7 +38,7 @@ async function fetchTasks(signal?: AbortSignal): Promise<TaskRow[]> {
 /**
  * Session id → the card that started it.
  *
- * Tolerant by design: a gateway or lens that answers a shape this build does not
+ * Tolerant by design: a gateway or store that answers a shape this build does not
  * know leaves the map short, which only means a row falls back to the kind
  * stored on the session — never a render-time throw from an icon.
  */
