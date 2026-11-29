@@ -13,6 +13,25 @@ Every example uses placeholders: `you`, `/home/you`, `machine-a`,
 
 ---
 
+## 0. Which instance am I looking at
+
+One host runs several gateways that serve the same page, so each one can say what
+it is. Three things answer it, cheapest first:
+
+| you want | ask |
+|---|---|
+| which *deployment* is this | the badge in the header — `WATCHTOWER_INSTANCE=stage`, `worktree:<branch>`, `demo`. **No badge means the fleet's own**, which is the one that does not need naming |
+| which *build* | `GET /api/health` → `build: { commit, releasedAt }`, or `cat <prefix>/.release-id`. `version` cannot tell two builds of one release apart; the commit can |
+| which *board* | `GET /api/health` → `store: { mode, port }`. `embedded` is this process; `standalone` is a service, and the port says which one |
+
+```bash
+curl -s http://127.0.0.1:8076/api/health | grep -A2 '"store"'
+```
+
+The cache path rides on `/api/health` only for a **direct** request: a request that
+came through a proxy gets `db.path: null`, because a path is a deployment detail and
+the public demo serves the same route.
+
 ## 1. The process, and the board inside it
 
 ```
