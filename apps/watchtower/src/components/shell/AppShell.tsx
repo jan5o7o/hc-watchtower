@@ -28,6 +28,7 @@ export interface AppShellProps {
   streamLabel: string;
   /** Which gateway this is (`WATCHTOWER_INSTANCE`); unset draws no badge. */
   instance?: InstanceTag | null;
+  build?: { commit: string; releasedAt: string } | null;
   navOpen: boolean;
   onNavOpenChange: (open: boolean) => void;
   /** Everything the nav knows, minus what the shell owns: the drawer's open
@@ -57,6 +58,7 @@ export function AppShell({
   streamState,
   streamLabel,
   instance,
+  build,
   navOpen,
   onNavOpenChange,
   nav,
@@ -124,6 +126,7 @@ export function AppShell({
             streamState={streamState}
             streamLabel={streamLabel}
             instance={instance}
+            build={build}
             railOpen={railOpen}
             onToggleRail={toggleRail}
             onOpenNav={() => changeNavOpen(true)}
