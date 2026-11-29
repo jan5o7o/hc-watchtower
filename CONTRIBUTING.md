@@ -1,5 +1,9 @@
 # Contributing
 
+Working privately first, then exporting the parts that belong here? [`docs/private-workflow.md`](./docs/private-workflow.md) is the shape: a private clone with this
+repository as its `upstream`, and `scripts/export-to-public.sh` to run the gates (including the
+operator's own scrub lists, which only exist there) before a patch is written.
+
 ## Branches
 
 ```
