@@ -182,17 +182,21 @@ The pieces, if you are about to read the code:
 - **A gateway** (`apps/watchtower/server`) — routing, auth, static serving, the
   websocket fan-out, the ssh forward supervisor, and the session lifecycle. It has
   **zero runtime dependencies**: a release is a flat tarball of
-  `server dist package.json` with no `node_modules` and no install step.
+  `server dist store package.json` plus a `tsconfig.json` that names the one path map
+  the import needs, with no `node_modules` and no install step.
 - **A single-page app** (`apps/watchtower/src`) — React 19, TanStack Start in SPA
   mode, Vite, Tailwind v4.
 - **The store it needs** — `packages/store/`: everything about projects,
-  spaces, cards and runs. The gateway forwards `/api/projects*` and `/api/tasks*`
-  to it and stores nothing. `GET /api/board` is the exception: it is the one read
-  that joins a card to what `hc` says about its run.
+  spaces, cards and runs. The gateway calls `/api/projects*` and `/api/tasks*` on it
+  and stores nothing: by default that call is a function in this process, and with
+  `WATCHTOWER_STORE=standalone` it is the same request over HTTP. `GET /api/board`
+  is the exception: it is the one read that joins a card to what `hc` says about its
+  run.
 - **The contract** (`packages/contract`) — the store's shapes, version 4. Types
   only: the gateway imports it with `import type`, so the release stays flat. The
-  gateway keeps its own copy of the version number (`CONTRACT_VERSION`) and
-  compares it against the store's `GET /health` at boot.
+  gateway keeps its own copy of the version number (`CONTRACT_VERSION`) and, when
+  the store runs as a service, compares it against that store's `GET /health` at
+  boot. Embedded, there is nothing to compare: one process, one build.
 
 ## Deployments
 
@@ -201,12 +205,17 @@ Two shapes are supported, and the difference is only how a build reaches a host.
 | | code on the host | how it updates | state |
 |---|---|---|---|
 | **checkout** | a git clone with `bun install` and `bun run build` run in place | `git pull && bun run build`, then restart the unit | its own `WATCHTOWER_DATA` |
-| **release** | a flat tarball — `server/`, `dist/`, `package.json`; no git, no `node_modules`, no install step | extract the next tarball over it | its own `WATCHTOWER_DATA` |
+| **release** | a flat tarball — `server/`, `dist/`, `store/`, `package.json` and a one-path `tsconfig.json`; no git, no `node_modules`, no install step | extract the next tarball over it | its own `WATCHTOWER_DATA` |
 
-- **One store per host, shared by every gateway on it.** They all point at
-  `http://127.0.0.1:5281`, so a card created on one is a real card on all of them.
-  That is why a second instance is *not* a sandbox: it is the same board with a
-  different UI build.
+- **One board per gateway, by default.** The store is a function inside the
+  gateway, so a second instance on the host is a sandbox: its own cards, its own
+  SQLite file. A host that wants one board across several gateways runs the store as
+  a service (`WATCHTOWER_STORE=standalone`, `:5281`) and points them all at it — then
+  a card created on one is a real card on all of them, and a second instance is *not*
+  a sandbox but the same board with a different UI build. An embedded gateway that
+  finds `:5281` already taken **refuses to boot**, because two writers on one board
+  are two archive sweeps and bugs shaped like corruption; `WATCHTOWER_STORE_OWN=1`
+  says the second board is deliberate.
 - **One `hc` core per user.** A session started from any gateway on the host is a
   real terminal in the same fleet.
 - **The chat reads finished messages.** pi writes a session's JSONL when a
@@ -322,7 +331,7 @@ The ones worth knowing from outside:
 
 | | |
 |---|---|
-| `GET /api/health` | gateway, `hc`, the cache, and `pi` on this host (`ok`, `path`, `version`, `reason`) |
+| `GET /api/health` | gateway, `hc`, the cache, and `pi` on this host (`ok`, `path`, `version`, `reason`); and which build and which store (`build.commit`, `build.releasedAt`, `store.mode`), which is how two instances of one version are told apart |
 | `GET /api/machines/live` | machines → terminals, with core state, forward state and the session each terminal belongs to |
 | `GET /api/board?project=` | cards with the **run** each one points at (derived from `hc`, never stored). This read is also where the one automatic move happens: an agent whose *last* message ends `HANDOFF: review` moves its own card to review — never to `done` |
 | `POST /api/tasks/:id/start` | create the session, send the brief, move the card to `doing`; refuses a card with no `acceptance`, no `cwd`, or a checkout another run holds |
@@ -357,18 +366,21 @@ is checked in.
 
 ## What is deliberately not here
 
-- **The store.** A separate *process*, not a separate repo: `packages/store/`,
-  the `@watchtower/store` unit on `:5281`, installed once per host by
-  `deploy/store/install.sh`. The gateway installers assert it and never start one
-  (a second reader-writer on the same board would be a second source of truth).
+- **The store as a service.** Not a separate repo: `packages/store/` is part of this
+  tree and the gateway imports it. It is a separate *process* only on a host that
+  shares one board across gateways — `WATCHTOWER_STORE=standalone`, the
+  `@watchtower/store` unit on `:5281`, `deploy/store/install.sh`. By default the
+  gateway embeds it and starts nothing else.
 - **A published release.** The code is open source under the Apache License 2.0
   (`Copyright 2026 hc-watchtower contributors`); third-party material is
   attributed in [`NOTICE`](./NOTICE) and [`ATTRIBUTIONS.md`](./ATTRIBUTIONS.md),
   and vendored files keep their own upstream terms (smoothui components: MIT;
-  fonts: SIL OFL 1.1, `apps/watchtower/public/fonts/OFL.txt`). Nothing is
-  published yet — no package, no versioning policy, no stability promise — and
-  [`docs/public-release-checklist.md`](./docs/public-release-checklist.md) is the
-  release plan.
+  fonts: SIL OFL 1.1, `apps/watchtower/public/fonts/OFL.txt`). Nothing goes to a
+  registry — no package, no semver promise — but releases are tagged: `vX.Y.Z` on
+  `main`, cut from a merge commit, with notes that are the changelog's own section.
+  The compatibility promise is the contract number in `/api/health`, not the
+  version, and [`docs/public-release-checklist.md`](./docs/public-release-checklist.md)
+  is the release plan.
 - **Nothing but `herdr-core` and `pi`.** No other supervisor, harness or fleet
   backend — the CLI is `hc`, and it is the only one this app speaks.
 - **No separate stage database for the board.** Stage and prod share the store, so

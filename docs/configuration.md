@@ -293,8 +293,9 @@ free choice even though the words are. Those two are covered in
   log, no per-project permissions.
 - **The palettes and fonts** — a client preference per browser, stored locally
   and applied before first paint. They never reach the server.
-- **Two processes** — the store is a second process by design, not a mode of the
-  gateway. One store per host, any number of gateways.
+- **A fixed process count** — one process by default; two when a host shares one
+  board across gateways. Which shape it is, is `WATCHTOWER_STORE`, not the
+  deployment.
 - **Migrations** — forward-only, in both SQLite files. There is no downgrade
   path; back up the store before an upgrade.
 
