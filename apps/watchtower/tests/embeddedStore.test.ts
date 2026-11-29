@@ -100,10 +100,18 @@ describe('the board inside the gateway', () => {
     if (scratch) rmSync(scratch, { recursive: true, force: true });
   });
 
-  test('it says the board is embedded, and puts its database in WATCHTOWER_DATA', () => {
-    expect(output).toContain('store    embedded at');
-    // One directory per instance: the board's file lives beside the cache.
-    expect(readdirSync(join(scratch, 'data'))).toContain('store.sqlite');
+  test('the board is a file inside WATCHTOWER_DATA, written by this process', () => {
+    // No store process exists in this suite, so a `store.sqlite` here can only have
+    // been created by the gateway — which is what "embedded" means, and it is a
+    // stronger statement than a line of boot output (that line is written after the
+    // listener answers, so asserting on it is a race: it passed locally and failed
+    // on CI for exactly that reason).
+    const data = join(scratch, 'data');
+    const files = readdirSync(data);
+    expect(files).toContain('store.sqlite');
+    // One directory per instance: the board sits beside the cache, not in a home
+    // directory of its own.
+    expect(files).toContain('watchtower.sqlite');
   });
 
   test('nothing is listening on the store port', async () => {
