@@ -31,11 +31,14 @@ import {
   INSTANCE,
   isLoopbackHost,
   storeToken,
+  STORE_DB,
+  STORE_MODE,
   PORT,
   ensureRuntimeDirs,
   storeBase,
   PROJECTS_ROOT,
 } from './config';
+import { useEmbeddedStore, storeIsEmbedded } from './store';
 import { readFileSync } from 'node:fs';
 import {
   claimProposal,
@@ -250,6 +253,36 @@ function bindIsAllowed(): boolean {
       '  WATCHTOWER_ALLOW_INSECURE_BIND=1 if the interface really is private.',
   );
   return false;
+}
+
+/**
+ * Boot the board in this process, when that is the shape this host runs.
+ *
+ * The store's handler is the same one its own server would pass to `Bun.serve`, so
+ * this is not a second implementation of the routes: it is the same routes with the
+ * socket taken out. Done before the gateway binds, because a board that cannot open
+ * its database is a startup failure — the failure this arrangement exists to make
+ * loud instead of a `502` on the first request that touches a project.
+ */
+async function startEmbeddedStore(): Promise<void> {
+  if (STORE_MODE !== 'embedded') return;
+  // An old `hc-watchtower-store.service` still running is a second writer on one
+  // SQLite file: two archive sweeps, two caches, and bugs that look like corruption.
+  const busy = await fetch('http://127.0.0.1:5281/health', { signal: AbortSignal.timeout(600) })
+    .then((res) => res.ok)
+    .catch(() => false);
+  if (busy) {
+    console.error(
+      'watchtower: a store is already listening on 127.0.0.1:5281, and this gateway embeds its own.\n' +
+        '  Two writers on one board: stop the old service (systemctl disable --now hc-watchtower-store),\n' +
+        '  or run this gateway with WATCHTOWER_STORE=standalone to keep using it.',
+    );
+    process.exit(1);
+  }
+  const { createStore } = await import('@watchtower/store');
+  const store = createStore({ dbPath: STORE_DB });
+  useEmbeddedStore(store.handler);
+  console.log(`  store    embedded at ${store.dbPath}`);
 }
 
 async function checkStoreContract(): Promise<void> {
@@ -2275,9 +2308,8 @@ const server = Bun.serve({
     // per request by `storeBase()`: it is optional, and an unset value must not
     // be a boot-time decision.
     if (pathname === '/api/projects' && req.method === 'GET') {
-      const base = storeBase();
       try {
-        const upstream = await fetch(`${base}/projects`, {
+        const upstream = await storeFetch('/projects', {
           headers: { accept: 'application/json' },
           signal: AbortSignal.timeout(3_000),
         });
@@ -2315,13 +2347,13 @@ const server = Bun.serve({
       }
     }
 
-    // The one write. It is only accepted when the upstream is *named*: the GET
-    // default exists to read a local instance, and creating in a guessed host
-    // is not a risk worth taking for one form.
+    // The one write. Over a socket it is only accepted when the upstream is
+    // *named*: the GET default exists to read a local instance, and creating in a
+    // guessed host is not a risk worth taking for one form. Embedded, the store is
+    // this process, so there is no host to guess and nothing to name.
     if (pathname === '/api/projects' && req.method === 'POST') {
-      // Unlike the GET, no default: an unset var is a refusal, not loopback.
-      const base = (process.env.WATCHTOWER_STORE_URL?.trim() ?? '').replace(/\/+$/, '');
-      if (!base) {
+      const named = (process.env.WATCHTOWER_STORE_URL?.trim() ?? '').replace(/\/+$/, '');
+      if (!storeIsEmbedded() && !named) {
         return json(
           {
             error: 'store_unreachable',
@@ -2374,7 +2406,7 @@ const server = Bun.serve({
       }
 
       try {
-        const upstream = await fetch(`${base}/projects`, {
+        const upstream = await storeFetch('/projects', {
           method: 'POST',
           headers: { 'content-type': 'application/json', accept: 'application/json' },
           body: payload,
@@ -2432,7 +2464,7 @@ const server = Bun.serve({
         /* not JSON: the registry answers with its own 400 */
       }
       try {
-        const upstream = await fetch(`${base}/projects/${encodeURIComponent(projectPatchMatch[1])}`, {
+        const upstream = await storeFetch(`/projects/${encodeURIComponent(projectPatchMatch[1])}`, {
           method: 'PATCH',
           headers: { 'content-type': 'application/json', accept: 'application/json' },
           body: payload,
@@ -2859,7 +2891,8 @@ const server = Bun.serve({
 console.log(`hc-watchtower gateway listening on http://${HOST}:${server.port}`);
 console.log(`  hc      ${HC_BIN}`);
 if (storeToken()) console.log('  store    token   configured (WATCHTOWER_STORE_TOKEN)');
-void checkStoreContract();
+await startEmbeddedStore();
+if (!storeIsEmbedded()) void checkStoreContract();
 void reconcileProjectIds();
 void probePi(null).then((pi) => {
   // Not fatal, and not a boot failure: the gateway serves everything that does

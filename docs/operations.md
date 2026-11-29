@@ -1,6 +1,6 @@
 # Operating it
 
-Running the two processes after they are installed: start, stop, logs, backup,
+Running it after it is installed: start, stop, logs, backup,
 restore, upgrade, credential rotation, and what to do with the disk after a year.
 
 Installation, exposure topologies and the ssh prerequisites are in
@@ -13,19 +13,19 @@ Every example uses placeholders: `you`, `/home/you`, `machine-a`,
 
 ---
 
-## 1. The two processes
+## 1. The process, and the board inside it
 
 ```
 browser ──HTTPS──►  gateway  (Bun, :5270)  ──►  hc      (machines, terminals)
                        │                    └─►  ssh    (its own link, for reads)
-                       └──HTTP──►  store  (:5281)        (projects, cards, runs)
+                       └── store    packages/store        (projects, cards, runs)
 ```
 
 | | gateway | store |
 |---|---|---|
 | unit (template) | `hc-watchtower.service` | `@watchtower/store.service` |
 | code | `apps/watchtower/` | `packages/store/` |
-| bind | `127.0.0.1:5270` behind a proxy | `127.0.0.1:5281`, loopback always |
+| bind | `127.0.0.1:5270` behind a proxy | nothing, unless `WATCHTOWER_STORE=standalone`, then `127.0.0.1:5281` |
 | installed by | [`deploy/README.md`](../deploy/README.md) | `deploy/store/install.sh` |
 | per host | one or more | exactly one |
 
@@ -154,7 +154,7 @@ rm -f /home/you/.local/share/hc-@watchtower/store/data/watchtower.sqlite-wal \
 cp /home/you/backups/store-2026-01-14.sqlite \
    /home/you/.local/share/hc-@watchtower/store/data/watchtower.sqlite
 sudo systemctl start @watchtower/store
-curl -fsS http://127.0.0.1:5281/health
+curl -fsS http://127.0.0.1:5281/health   # only in standalone mode
 ```
 
 Nothing on the gateway side needs restarting: it reads the store per request, and
@@ -289,12 +289,12 @@ out records the token's `jti` in `session_revoked` and prunes it at `exp`, so
 ## 6. Two gateways on one host
 
 Legitimate — a stage instance beside prod, or an evaluation build from a git
-worktree — and it has three rules, because the two processes are not as isolated
+worktree — and it has three rules, because two gateways are not as isolated
 as they look.
 
 | must differ | why |
 |---|---|
-| `WATCHTOWER_DATA` | two processes in one data directory share one SQLite file (two writers) and one `auth-secret` (cookies interchangeable between instances) |
+| `WATCHTOWER_DATA` | two gateways in one data directory share one SQLite file (two writers) and one `auth-secret` (cookies interchangeable between instances) |
 | `PORT` | one listener per port |
 | the unit | one unit cannot run two processes |
 
@@ -302,7 +302,7 @@ as they look.
 the shell draws it in the header before the stream state. Unset draws nothing, so
 set it whenever more than one instance answers.
 
-What they *share*, on purpose: one store (`:5281`), one `hc` core, and therefore
+What they *share*, on purpose: one board (one `store.sqlite`, or one store service), one `hc` core, and therefore
 one fleet. A card created on either is a real card on both, and a session started
 from either is a real terminal both can see — a second instance is not a sandbox.
 
@@ -353,7 +353,7 @@ A verified `pi` is cached for the life of the process; a failure is re-tried eve
 ### A healthy store boot
 
 ```
-@watchtower/store listening on http://127.0.0.1:5281/ (db /home/you/.local/share/hc-@watchtower/store/data/watchtower.sqlite) — loopback only, no token
+  store    embedded at /home/you/.local/share/watchtower/store.sqlite
 ```
 
 `archived N done cards older than a day` appears after it when the sweep moved

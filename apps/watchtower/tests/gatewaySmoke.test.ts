@@ -209,6 +209,7 @@ describe('the gateway, booted', () => {
         HOST: '127.0.0.1',
         PORT: String(gwPort),
         WATCHTOWER_DATA: join(scratch, 'data'),
+        WATCHTOWER_STORE: 'standalone',
         WATCHTOWER_STORE_URL: storeUrl,
         HC_BIN: stub,
         // The board's minute tick is machinery this test does not need, and it

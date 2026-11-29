@@ -71,16 +71,16 @@ Two processes, and they are not one:
 ```
    browser ──HTTPS──► gateway  (Bun, :5270)          ──► hc      (core: machines, terminals)
                         │                             └─► ssh     (its own link, for reads)
-                        └──HTTP──►  store  (:5281)     (projects, cards, runs; its own SQLite)
+                        └── store    packages/store       (projects, cards, runs; its own SQLite)
 ```
 
 | | gateway | store |
 |---|---|---|
 | what it is | API + SPA + websocket + session lifecycle | the board: projects, spaces, cards, runs |
 | runtime | Bun, **no npm runtime deps** | Bun, `bun:sqlite` |
-| default bind | `127.0.0.1:5270` | `127.0.0.1:5281` |
+| default bind | `127.0.0.1:5270` | none; `127.0.0.1:5281` only as a service |
 | state | `$WATCHTOWER_DATA/watchtower.sqlite` (a **cache**) | its own sqlite (**the truth** — back this up) |
-| per host | one or more (stage, prod, evaluation) | **exactly one**, shared by all of them |
+| per host | one or more (stage, prod, evaluation) | embedded in each; **one service** shared by all, if you run it apart |
 | auth | session cookie / Basic | **none** — it trusts the loopback |
 
 The one-page shopping list is [`prerequisites.md`](./prerequisites.md); what
@@ -112,7 +112,7 @@ follows is the same list with the *consequences* attached.
 | port | who | exposure |
 |---|---|---|
 | 5270 | gateway | the only port a browser needs |
-| 5281 | store | **loopback only, always** |
+| 5281 | store, only with `WATCHTOWER_STORE=standalone` | **loopback only, always** |
 | 22 | each machine | from the gateway host only |
 | 8443/443 | behind a proxy, if you use one | per topology |
 
@@ -355,7 +355,7 @@ from*, never *who*. The credential still does that.
 
 Legitimate (stage + prod, or an evaluation build from a git worktree). Rules:
 
-- **One store.** Any number of gateways, one `:5281`. A second store is a second
+- **One board.** Any number of gateways, one `store.sqlite` or one store service. A second service is a second
   writer for the same cards.
 - **One `hc` core per user.** Sessions started from either are real terminals in
   the same fleet.
@@ -487,8 +487,9 @@ Caddy: `reverse_proxy 127.0.0.1:5270` plus `flush_interval -1` for the stream.
 
 ## 7. The store
 
-- **One per host**, installed once, shared by every gateway. Its own unit, its
-  own data directory, `127.0.0.1:5281`.
+- **One per host** when it runs apart: installed once, shared by every gateway, its
+  own unit, its own data directory, `127.0.0.1:5281`. Embedded (the default), it is
+  `$WATCHTOWER_DATA/store.sqlite` and there is nothing to install.
 - **No user model.** It is trusted because of where it is, and the bind is
   enforced: a non-loopback address needs `WATCHTOWER_STORE_TOKEN`, which the
   gateway then sends as `Authorization: Bearer …` on every request.
@@ -546,7 +547,7 @@ host's own overlay address.
 
 ```
 browser (tailnet device)  ──►  <host>:443  ──►  nginx  ──►  127.0.0.1:8076
-                                                    ├── store   127.0.0.1:5281
+                                                    ├── store   in-process (store.sqlite)
                                                     └── hc core ──► machines
 ```
 
@@ -579,6 +580,7 @@ HOST=127.0.0.1          # nginx is the only listener
 PORT=8076
 WATCHTOWER_DATA=/home/<you>/.local/share/hc-watchtower
 WATCHTOWER_MACHINES=/home/<you>/.local/share/hc-watchtower/machines.json
+WATCHTOWER_STORE=standalone
 WATCHTOWER_STORE_URL=http://127.0.0.1:5281
 WATCHTOWER_INSTANCE=prod
 ```

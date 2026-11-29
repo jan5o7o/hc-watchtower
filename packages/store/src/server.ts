@@ -1067,7 +1067,11 @@ export function createApi(
       }
       const found = registry.getMetaData(projectId, metaId);
       if (!found) return json({ error: "not_found", meta: metaId }, 404);
-      return new Response(req.method === "HEAD" ? null : found.data, {
+      // `bun:sqlite` hands back a Uint8Array whose buffer it types as ArrayBufferLike,
+      // and `Response` takes BufferSource. It is the same bytes either way — this is a
+      // widening for the checker, not a copy and not a behaviour change.
+      const body = req.method === "HEAD" ? null : (found.data as unknown as Uint8Array<ArrayBuffer>);
+      return new Response(body, {
         status: 200,
         headers: {
           "content-type": found.meta.mime ?? "application/octet-stream",

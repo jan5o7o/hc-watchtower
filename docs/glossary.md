@@ -18,13 +18,13 @@ project ─┬─ space ──── machine + folder
 
 ---
 
-## The two processes
+## The two surfaces
 
 | word | what it is | not |
 |---|---|---|
 | **the watchtower** | the product: a gateway plus a store, and the SPA the gateway serves | not a process. Nobody says "the watchtower is down" about one unit |
 | **the gateway** | one Bun process: the API, the SPA, the websocket, auth, and every session it starts. `server/`, port `5270` | not the thing that stores projects |
-| **the store** | a second Bun process: projects, spaces, cards, runs, and the only copy of them. `packages/store/`, port `5281`, **loopback only** | not a cache. Its database is the truth — back it up |
+| **the store** | projects, spaces, cards, runs, and the only copy of them. `packages/store/`, loaded by the gateway in its own process; one SQLite file under `WATCHTOWER_DATA` (`store.sqlite`) unless `WATCHTOWER_STORE_DB` says otherwise | not a cache. Its database is the truth — back it up. Not a process, and not the board: the board is what you look at, the store is what holds it |
 | **the cache** | the gateway's own SQLite (`$WATCHTOWER_DATA/watchtower.sqlite`): sessions, queue, prompts, custodian logs | not the truth about anything `hc` owns. Deleting it loses queue rows and prompt edits, nothing else |
 | **the core** (`hc`, herdr-core) | the program that dials machines and owns terminals. One per user, several gateways may share it | not part of this repo. Know the old `herdr` multiplexer instead? See [`coming-from-herdr.md`](./coming-from-herdr.md) |
 | **instance** | one gateway *process*, when a host runs several — `WATCHTOWER_INSTANCE=stage`, and the header badge it draws | not a machine |

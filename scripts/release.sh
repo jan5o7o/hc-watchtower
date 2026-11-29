@@ -73,7 +73,11 @@ case "$KEEP" in '' | *[!0-9]*) die "--keep must be a number" ;; esac
 [ "$KEEP" -ge 2 ] || die "--keep must be at least 2 (the live release and one to fall back to)"
 case "$ASSET_TTL_DAYS" in '' | *[!0-9]*) die "--asset-ttl must be a number of days" ;; esac
 
-ENTRIES=(dist server package.json)
+# `store/` and `tsconfig.json` are here because the gateway imports the board in its
+# own process: `@watchtower/store` resolves through the paths in the tsconfig beside
+# it, so the release carries the module and the one line that points at it. Without
+# them the gateway boots and dies on its first import.
+ENTRIES=(dist server store tsconfig.json package.json)
 RELEASES="$PREFIX/.releases"
 MARKER="$PREFIX/.release-id"
 LOCK="$PREFIX/.release.lock"
@@ -291,9 +295,26 @@ if [ "$DRY" -eq 0 ]; then
 fi
 
 step "stage"
+# The gateway's build output is `dist/` and `server/`; the store and its path map
+# are the monorepo's, so they are staged from the repo root when SRC is the app.
+STAGE="$SRC"
+if [ ! -d "$SRC/store" ]; then
+  STAGE=$(mktemp -d)
+  cp -a "$SRC/." "$STAGE/"
+  cp -a "$ROOT/packages/store" "$STAGE/store"
+  cat > "$STAGE/tsconfig.json" <<'TSCONFIG'
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@watchtower/store": ["store/src/api.ts"] }
+  }
+}
+TSCONFIG
+fi
+
 for entry in "${ENTRIES[@]}"; do
   run rm -rf "$PREFIX/$entry.new"
-  run cp -a "$SRC/$entry" "$PREFIX/$entry.new"
+  run cp -a "$STAGE/$entry" "$PREFIX/$entry.new"
 done
 
 step "keep the previous release's chunks"

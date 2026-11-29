@@ -17,7 +17,8 @@
     "jsx": "react-jsx",
     "verbatimModuleSyntax": false,
     "paths": {
-      "@watchtower/contract": ["../../packages/contract/src/contract.ts"]
+      "@watchtower/contract": ["../../packages/contract/src/contract.ts"],
+      "@watchtower/store": ["../../packages/store/src/api.ts"]
     }
   },
   "include": ["src", "server"]

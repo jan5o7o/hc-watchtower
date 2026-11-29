@@ -5,6 +5,9 @@
   "license": "Apache-2.0",
   "type": "module",
   "description": "The store: durable store over a fleet of machines \u2014 projects, placements, runs. Truth layer behind the watchtower gateway.",
+  "exports": {
+    ".": "./src/api.ts"
+  },
   "scripts": {
     "start": "bun run src/main.ts",
     "seed": "bun run scripts/seed.ts",

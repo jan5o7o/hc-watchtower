@@ -22,7 +22,7 @@ Two processes and two programs, and they are not interchangeable:
 | | what it is | where it runs |
 |---|---|---|
 | **the gateway** | Bun process on `127.0.0.1:5270`: API, the single-page app, the websocket, the session lifecycle | this host |
-| **the store** | Bun process on `127.0.0.1:5281`: projects, spaces, cards, runs, its own SQLite (**the truth — back it up**) | this host, once, shared by every gateway on it |
+| **the store** | projects, spaces, cards, runs, its own SQLite (**the truth — back it up**). Loaded by the gateway in its own process; `$WATCHTOWER_DATA/store.sqlite` | nothing to run. A host with several gateways can run it as one service instead |
 | **`hc`** (herdr-core) | the only fleet backend: machines and terminals | this host, with a core running |
 | **`pi`** | the coding agent each session runs | every machine you want a session on |
 
@@ -151,7 +151,7 @@ It writes `/etc/systemd/system/@watchtower/store.service`, keeps
 **By hand** (macOS, a container, or a first look):
 
 ```bash
-bun run serve:store            # a foreground process on 127.0.0.1:5281
+bun run serve:store            # the board on its own, 127.0.0.1:5281 (several gateways)
 ```
 
 Run by hand, the database is `./data/watchtower.sqlite` relative to
@@ -159,7 +159,7 @@ Run by hand, the database is `./data/watchtower.sqlite` relative to
 boot line names the file it opened:
 
 ```
-@watchtower/store listening on http://127.0.0.1:5281/ (db ./data/watchtower.sqlite) — loopback only, no token
+  store    embedded at …/data/store.sqlite
 ```
 
 Check it, because a gateway without a store still starts and every project route
@@ -314,7 +314,7 @@ The create lands in the session's own page, `/sessions/<id>`, with four tabs:
 |---|---|
 | `bun run serve` exits immediately | a non-loopback `HOST` with no credential. Set both, or bind `127.0.0.1` |
 | the page says `dist/` has not been built | nothing was built: `bun run build` |
-| every project route answers `502 store_unreachable` | the store is not running, or not on :5281 |
+| every project route answers `502 store_unreachable` | `WATCHTOWER_STORE=standalone`, and the store service is not up |
 | `/api/health` `hc.ok: false` | the core is not running, or `HC_BIN` points somewhere else |
 | session create fails `spawn_failed` | `pi` is absent on that machine, or the cwd does not exist there |
 | `pi.reason: "broken"` | pi is there and its node is not on the login PATH |

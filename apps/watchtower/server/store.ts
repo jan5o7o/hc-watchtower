@@ -17,10 +17,32 @@
 // send, and inventing one would be a credential the store never asked for.
 import { storeBase, storeToken } from './config';
 
+/**
+ * Embedded: the store's own handler, held by this process.
+ *
+ * Set once at boot. When it is set, `storeFetch` is a function call; when it is
+ * not, the store is a service and this is a loopback `fetch`. Every route keeps
+ * calling `storeFetch` and none of them know which shape they are in.
+ */
+let embedded: ((req: Request) => Promise<Response>) | null = null;
+
+export function useEmbeddedStore(handler: (req: Request) => Promise<Response>): void {
+  embedded = handler;
+}
+
+export function storeIsEmbedded(): boolean {
+  return embedded !== null;
+}
+
 /** `fetch`, for the store, with the caller's headers preserved. */
 export async function storeFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const token = storeToken();
   const headers = new Headers(init.headers);
   if (token) headers.set('authorization', `Bearer ${token}`);
+  if (embedded) {
+    // The store's routes read the path, method, headers and body — not the host —
+    // so the origin here is a placeholder that never reaches a socket.
+    return embedded(new Request(`http://store.invalid${path}`, { ...init, headers }));
+  }
   return fetch(`${storeBase()}${path}`, { ...init, headers });
 }

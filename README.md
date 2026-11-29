@@ -8,15 +8,17 @@ behind each card, on whichever machine can take it.
 
 Fleet: [`herdr-core`](https://herdr.dev/core/) — the core, whose CLI is `hc`.
 Agents: [`pi`](https://pi.dev). Those two on a machine are the whole prerequisite;
-nothing else is supported, probed or detected. Two processes here — a **gateway**
-(Bun, the API and the SPA) and a **store** (the board, its own SQLite, `:5281`) —
-and the words are in [`docs/glossary.md`](./docs/glossary.md).
+nothing else is supported, probed or detected. One process: a **gateway** (Bun, the
+API and the SPA) with a **store** inside it (the board, its own SQLite) — and the
+words are in [`docs/glossary.md`](./docs/glossary.md). A host that runs several
+gateways can put the store in one service of its own; see
+[`docs/architecture.md`](./docs/architecture.md).
 
 ```
    browser ──HTTPS──►  the gateway  (apps/watchtower, Bun, one process)
                           ├── hc        herdr-core: every machine and terminal
                           ├── sqlite    a cache of what herdr-core reports
-                          └── http ───► the store (packages/store, :5281)
+                          └── store     packages/store, in this process
                                         projects · spaces · cards · runs
 ```
 
