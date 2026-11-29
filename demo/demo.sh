@@ -244,7 +244,7 @@ up() {
    session's terminal tab, and read the transcript in the chat tab.
 
    machines   host (this container) and machine-a, both through a real core
-   lens       inside the container; its sqlite is on the demo volume
+   store       inside the container; its sqlite is on the demo volume
    keys       thrown away with \`./demo/demo.sh down\`
    ────────────────────────────────────────────────────────────────────────
 

@@ -58,7 +58,7 @@ instead, and the route answers `503 stt_disabled` with the reason.
 ## The vocabulary is the feature
 
 Whisper's `prompt` biases the decoder, so the request carries the app's own words
-(`watchtower`, `herdr-core`, `hc`, `pi`, `machine-a`, `the lens`, board lanes) plus
+(`watchtower`, `herdr-core`, `hc`, `pi`, `machine-a`, `the store`, board lanes) plus
 the session's project, title and machine. Bounded at 800 characters: the prompt
 competes with the audio for context, and a long one starts leaking into the
 transcript. Add a term here when a dictation mangles it.

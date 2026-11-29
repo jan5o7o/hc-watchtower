@@ -3,7 +3,7 @@
 // Both readers of a machine dot — the machines page and a project's row — ask
 // for the same machine by a different id, so the palette has to be built from a
 // payload that carries both spellings: `/api/machines/live` (a machine's `id`
-// here, its `lens_id` in the lens). That is the same query `useMachineLiveness`
+// here, its `store_id` in the store). That is the same query `useMachineLiveness`
 // reads, so a dot costs no request of its own and the two pages cannot disagree
 // about which colour a machine has.
 //
@@ -27,7 +27,7 @@ export function useMachineColors(): MachineColors {
   return useMemo(() => {
     const machines: MachineIds[] = (query.data?.machines ?? []).map((machine) => ({
       id: machine.id,
-      lensId: machine.lens_id ?? null,
+      storeId: machine.store_id ?? null,
       // A core-only machine is keyed by its `core:<name>` id; a project may still
       // name it by the core's own name, which is the alias that joins the two.
       coreName: machine.core_name,

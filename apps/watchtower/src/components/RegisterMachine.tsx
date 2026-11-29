@@ -60,7 +60,7 @@ export default function RegisterMachine({
           // Empty means "this gateway has no ssh path to it", which is a real
           // answer and what the file drawer then says — not a reason to refuse.
           target: sshTarget.trim() || null,
-          lensId: boardId.trim() || null,
+          storeId: boardId.trim() || null,
         }),
       });
       // Read the body as text and parse inside a guard: a gateway behind a proxy

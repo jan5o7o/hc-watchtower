@@ -8,8 +8,8 @@
 //
 // The fast path matters: a project with a repo, a default machine and a
 // checkout answers `[]` without touching a machine.
-import { lensFetch } from './lens';
-import { lensBase } from './config';
+import { storeFetch } from './store';
+import { storeBase } from './config';
 import { listSessions } from './sessions/lifecycle';
 import { runHcText } from './fleet/hc';
 import { listMachines } from './db';
@@ -46,7 +46,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 async function watchtower<T>(path: string): Promise<T | null> {
   try {
-    const res = await lensFetch(`${path}`, {
+    const res = await storeFetch(`${path}`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(3_000),
     });

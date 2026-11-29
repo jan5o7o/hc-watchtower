@@ -1,29 +1,29 @@
-# The lens — the board service — on its own unit.
+# The store — the board service — on its own unit.
 #
 # Install ONCE per host and share it with every gateway instance there. A gateway
-# asserts that :5281 answers and never starts a lens: a second one would be a
+# asserts that :5281 answers and never starts a store: a second one would be a
 # second writer for the same projects and cards.
 #
 # Template: replace <user>, <checkout> and <data> before installing.
 [Unit]
-Description=the lens (watchtower-lens) — projects, spaces and cards
+Description=the store (@watchtower/store) — projects, spaces and cards
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=<user>
-WorkingDirectory=<checkout>/apps/watchtower-lens
+WorkingDirectory=<checkout>/packages/store
 # `bun` must be the absolute path the service can see: a unit's PATH is not your
 # login shell's, and a version manager's shim usually is not on it.
 ExecStart=/home/<user>/.bun/bin/bun run src/main.ts
-# Loopback only. The lens has no authentication of its own: it is trusted because
+# Loopback only. The store has no authentication of its own: it is trusted because
 # nothing but this host can reach it. Never bind it to 0.0.0.0.
-Environment=WATCHTOWER_LENS_HOST=127.0.0.1
-Environment=WATCHTOWER_LENS_PORT=5281
+Environment=WATCHTOWER_STORE_HOST=127.0.0.1
+Environment=WATCHTOWER_STORE_PORT=5281
 # The truth layer — projects, spaces, cards, runs. Back this file up; the
 # gateway's sqlite is a cache and can be deleted, this one cannot.
-Environment=WATCHTOWER_LENS_DB=<data>/watchtower.sqlite
+Environment=WATCHTOWER_STORE_DB=<data>/watchtower.sqlite
 Restart=always
 RestartSec=3
 StandardOutput=journal

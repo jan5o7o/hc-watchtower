@@ -35,7 +35,7 @@ const OPERATOR_ROW = {
   target: 'buildbox.lan',
   host_kind: 'hc' as const,
   hc: 'buildbox',
-  lens_id: 'buildbox',
+  store_id: 'buildbox',
   session: null,
   notes: null,
 };
@@ -60,7 +60,7 @@ describe('a gateway with no registry at all', () => {
         target: null,
         host_kind: 'hc',
         hc: null,
-        lens_id: null,
+        store_id: null,
         session: null,
         notes: null,
       },
@@ -136,12 +136,12 @@ describe('a registry that parses', () => {
     expect(read.seeds).toEqual([OPERATOR_ROW]);
   });
 
-  test('a row with no lens_id is "no board id", not some other name', () => {
-    const { lens_id: _dropped, ...row } = OPERATOR_ROW;
+  test('a row with no store_id is "no board id", not some other name', () => {
+    const { store_id: _dropped, ...row } = OPERATOR_ROW;
     const read = resolveMachineRegistry({ env: JSON.stringify([row]), dataDir: emptyDir() });
 
     expect(read.from).toBe('registry');
-    expect(read.seeds[0]?.lens_id).toBeNull();
+    expect(read.seeds[0]?.store_id).toBeNull();
     expect(read.seeds[0]?.id).toBe('buildbox');
   });
 

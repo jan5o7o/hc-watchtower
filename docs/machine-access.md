@@ -148,7 +148,7 @@ ssh -o BatchMode=yes -o ConnectTimeout=10 deploy@machine-b "python3 -c 'import o
 **5. Register the machine**, with that target in the form. The target can be
 changed later from the machine's `settings` tab (or with a
 `PATCH /api/machines/<id>`, which rewrites `machines.json` and the cache row);
-removing and re-registering the row would drop its `lens_id` mapping.
+removing and re-registering the row would drop its `store_id` mapping.
 
 If you would rather not give the gateway ssh at all, **clear the ssh-target field**
 — the drawer then says `machine has no ssh target` instead of a permission error,

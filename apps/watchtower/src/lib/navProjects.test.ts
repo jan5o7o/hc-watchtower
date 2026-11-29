@@ -107,10 +107,10 @@ describe('railProjects', () => {
   });
 
   it('treats an unknown state as active, not archived', () => {
-    // An older lens may not report `state` at all; the flag is opt-in, so
+    // An older store may not report `state` at all; the flag is opt-in, so
     // "missing" must never read as "put away".
-    const rows = rail([project({ id: 'old-lens', state: null })]);
-    expect(rows.map((row) => row.id)).toEqual(['old-lens']);
+    const rows = rail([project({ id: 'old-store', state: null })]);
+    expect(rows.map((row) => row.id)).toEqual(['old-store']);
   });
 
   it('breaks ties by name, so two reads that changed nothing never reshuffle', () => {

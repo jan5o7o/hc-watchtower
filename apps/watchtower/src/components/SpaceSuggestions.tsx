@@ -21,7 +21,7 @@
 //      move the button while a finger was on it — the failure the sessions index
 //      paid for once already (a click aimed at create landed on a suggestion row).
 //      Nothing here appears or disappears on focus, so no control travels.
-//   2. **A folder that is already a space is not offered.** The lens refuses it
+//   2. **A folder that is already a space is not offered.** The store refuses it
 //      (`validateSpacePath`), so listing it would be listing a form that cannot be
 //      submitted. `spacePathClash` is the same comparison, as far as a `~/` path
 //      and an absolute one can be compared without knowing the machine's home.
@@ -113,7 +113,7 @@ export default function SpaceSuggestions({
   const offer = (into: Suggestion[], suggestion: Suggestion) => {
     const clean = cleanSpacePath(suggestion.path);
     if (!clean || seen.has(clean)) return;
-    // Taken folders are the lens's refusal, not a suggestion — and so is a
+    // Taken folders are the store's refusal, not a suggestion — and so is a
     // `node_modules`, which is a real directory under every checkout here.
     if (spacePathClash(clean, spaces) || spacePathForbidden(clean)) return;
     seen.add(clean);

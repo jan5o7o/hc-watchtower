@@ -1,6 +1,6 @@
 // The sections, in the order the sidebar shows them.
 //
-// Projects first, deliberately: the lens is the entry point to the work,
+// Projects first, deliberately: the store is the entry point to the work,
 // and a session is normally something you start *from* a project. The direct
 // sessions that do not belong to one are still first-class, just second.
 //

@@ -9,14 +9,14 @@ behind each card, on whichever machine can take it.
 Fleet: [`herdr-core`](https://herdr.dev/core/) — the core, whose CLI is `hc`.
 Agents: [`pi`](https://pi.dev). Those two on a machine are the whole prerequisite;
 nothing else is supported, probed or detected. Two processes here — a **gateway**
-(Bun, the API and the SPA) and a **lens** (the board, its own SQLite, `:5281`) —
+(Bun, the API and the SPA) and a **store** (the board, its own SQLite, `:5281`) —
 and the words are in [`docs/glossary.md`](./docs/glossary.md).
 
 ```
    browser ──HTTPS──►  the gateway  (apps/watchtower, Bun, one process)
                           ├── hc        herdr-core: every machine and terminal
                           ├── sqlite    a cache of what herdr-core reports
-                          └── http ───► the lens (apps/watchtower-lens, :5281)
+                          └── http ───► the store (packages/store, :5281)
                                         projects · spaces · cards · runs
 ```
 
@@ -59,7 +59,7 @@ link a session runs, the terminal attaches, and the chat is empty. One key, one
 To look at it before installing anything:
 
 ```bash
-./demo/demo.sh up     # two containers: gateway + lens + a real core + a real machine
+./demo/demo.sh up     # two containers: gateway + store + a real core + a real machine
 ```
 
 That one needs docker and `ssh-keygen` only — bun, `hc`, node and pi are installed
@@ -92,7 +92,7 @@ card on it. Nothing is installed on your machine but docker images.
 > says and stop if anything fails — do not try to fix it.
 
 **Install it for real** — on a machine you own, with your own `hc` core, your own
-machines and your own lens. `docs/agent-setup.md` is the whole runbook; this is the
+machines and your own store. `docs/agent-setup.md` is the whole runbook; this is the
 short form.
 
 > Clone `https://github.com/jan5o7o/hc-watchtower` (branch `dev`) into
@@ -162,7 +162,7 @@ both afterwards.
 
 It is not for everybody, and the honest cost is in [`Status`](#status) and
 [`docs/prerequisites.md`](./docs/prerequisites.md): two processes to run, one ssh
-key per machine, one lens database to back up, one operator, no sandbox.
+key per machine, one store database to back up, one operator, no sandbox.
 
 ## What it is
 
@@ -173,7 +173,7 @@ key per machine, one lens database to back up, one operator, no sandbox.
 | **Watch it** | token-level text, thinking, tool calls, a model picker, and a cancel that sends Escape to the agent |
 | **Read the session's files** | a lazy tree of the pane's working directory, confined to it by resolved path, with markdown and images rendered |
 | **A project's board** | five lanes, a derived run per card, worktrees so two cards can run at once, and one automatic move (`HANDOFF: review`) that never reaches `done` |
-| **Know when it can't** | a missing `pi`, a broken one, an unreachable machine and a dead lens are four different sentences, not one error |
+| **Know when it can't** | a missing `pi`, a broken one, an unreachable machine and a dead store are four different sentences, not one error |
 
 The pieces, if you are about to read the code:
 
@@ -183,14 +183,14 @@ The pieces, if you are about to read the code:
   `server dist package.json` with no `node_modules` and no install step.
 - **A single-page app** (`apps/watchtower/src`) — React 19, TanStack Start in SPA
   mode, Vite, Tailwind v4.
-- **The lens it needs** — `apps/watchtower-lens/`: everything about projects,
+- **The store it needs** — `packages/store/`: everything about projects,
   spaces, cards and runs. The gateway forwards `/api/projects*` and `/api/tasks*`
   to it and stores nothing. `GET /api/board` is the exception: it is the one read
   that joins a card to what `hc` says about its run.
-- **The contract** (`packages/contract`) — the lens's shapes, version 4. Types
+- **The contract** (`packages/contract`) — the store's shapes, version 4. Types
   only: the gateway imports it with `import type`, so the release stays flat. The
   gateway keeps its own copy of the version number (`CONTRACT_VERSION`) and
-  compares it against the lens's `GET /health` at boot.
+  compares it against the store's `GET /health` at boot.
 
 ## Deployments
 
@@ -201,7 +201,7 @@ Two shapes are supported, and the difference is only how a build reaches a host.
 | **checkout** | a git clone with `bun install` and `bun run build` run in place | `git pull && bun run build`, then restart the unit | its own `WATCHTOWER_DATA` |
 | **release** | a flat tarball — `server/`, `dist/`, `package.json`; no git, no `node_modules`, no install step | extract the next tarball over it | its own `WATCHTOWER_DATA` |
 
-- **One lens per host, shared by every gateway on it.** They all point at
+- **One store per host, shared by every gateway on it.** They all point at
   `http://127.0.0.1:5281`, so a card created on one is a real card on all of them.
   That is why a second instance is *not* a sandbox: it is the same board with a
   different UI build.
@@ -223,11 +223,11 @@ Two shapes are supported, and the difference is only how a build reaches a host.
 hc-watchtower/
   package.json             workspace root: apps/*, packages/*, the fan-out scripts
   apps/watchtower/         the gateway + SPA (server/ src/ public/ tools/ tests/)
-  apps/watchtower-lens/    the lens — projects, workspaces, cards, runs (git subtree)
+  packages/store/    the store — projects, workspaces, cards, runs (git subtree)
   packages/contract/       @watchtower/contract — types only, no runtime imports
-  deploy/                  templates: systemd units, an nginx vhost, the lens
+  deploy/                  templates: systemd units, an nginx vhost, the store
                            installer, and the shape of machines.json
-  demo/                    a two-container demo: gateway + lens + a real core +
+  demo/                    a two-container demo: gateway + store + a real core +
                            a real machine with pi (README → demo/README.md)
   site/                    the front page at hc-watchtower.so7o.app (GitHub
                            Pages; palettes generated from the app's theme engine)
@@ -251,10 +251,10 @@ from the root. The default isolated layout would put those under
 ## Quick start (from a clean machine)
 
 Requirements: `bun` (1.4+); `herdr-core` (`hc`) at `~/.local/bin/hc` or `HC_BIN`;
-`node` and `pi` on the machines you want sessions on; and **the lens** —
-`apps/watchtower-lens/`, one process on `:5281`, installed once per host by
-`deploy/lens/`. Without it the gateway still starts and `/api/projects` answers
-`502 lens_unreachable`; nothing half-starts.
+`node` and `pi` on the machines you want sessions on; and **the store** —
+`packages/store/`, one process on `:5281`, installed once per host by
+`deploy/store/`. Without it the gateway still starts and `/api/projects` answers
+`502 store_unreachable`; nothing half-starts.
 
 ```bash
 # 1. one node_modules, at the root (hoisted — see bunfig.toml)
@@ -277,7 +277,7 @@ bun run dev            # http://127.0.0.1:5271
 
 The gateway prints its cache path and its static root at boot, and a loud warning
 when auth is off. `/api/health` is the one route that answers without `hc` or the
-lens being up: it reports the gateway, `hc`, the cache, and whether `pi` is
+store being up: it reports the gateway, `hc`, the cache, and whether `pi` is
 installed **on this host**.
 
 ### Configuration
@@ -291,8 +291,8 @@ installed **on this host**.
 | `AUTH_ALLOW_BASIC` | on | set `0` to accept session cookies only, dropping the Basic header path |
 | `WATCHTOWER_DATA` | `~/.local/share/watchtower` | runtime state: the `hc` cache (`watchtower.sqlite`) and the generated auth secret |
 | `WATCHTOWER_MACHINES` | unset | the fleet registry: the rows as a JSON array, or a path to a file holding them (default `machines.json` in the data dir). A file is what the machines page writes when it registers a discovered machine or edits one's ssh target and board id; a JSON value is read-only |
-| `WATCHTOWER_LENS_URL` | `http://127.0.0.1:5281` | where the lens is |
-| `WATCHTOWER_LENS_DB` | the lens's own default | the lens's SQLite file (tests point this at a scratch path) |
+| `WATCHTOWER_STORE_URL` | `http://127.0.0.1:5281` | where the store is |
+| `WATCHTOWER_STORE_DB` | the store's own default | the store's SQLite file (tests point this at a scratch path) |
 | `PROJECTS_ROOT` | `~/projects` | where a repo-less project's checkout is created |
 | `HC_BIN` | `~/.local/bin/hc` | the `hc` binary |
 
@@ -329,7 +329,7 @@ The ones worth knowing from outside:
 | `DELETE /api/tasks/:id` | remove a card for good; refused while a run holds it (`409 task_active`) |
 | `GET /api/pi/audit` | per machine: `pi` path/version and whether the `pi-agents` extension is installed (`present`/`absent`/`missing`/`unreachable`) |
 | `POST /api/machines/:id/pi/install` | the only install this gateway will ever run (`npm:pi-agents`), output verbatim |
-| `GET`/`POST`/`PATCH` `/api/projects*`, `/api/tasks*` | forwarded verbatim to the lens, which owns them |
+| `GET`/`POST`/`PATCH` `/api/projects*`, `/api/tasks*` | forwarded verbatim to the store, which owns them |
 | `/ws`, `/ws/terminal` | the event stream, and the live terminal attach |
 
 ## Verification gates
@@ -355,9 +355,9 @@ is checked in: `apps/watchtower/tools/cdp-probe.mjs`.
 
 ## What is deliberately not here
 
-- **The lens.** A separate *process*, not a separate repo: `apps/watchtower-lens/`,
-  the `watchtower-lens` unit on `:5281`, installed once per host by
-  `deploy/lens/install.sh`. The gateway installers assert it and never start one
+- **The store.** A separate *process*, not a separate repo: `packages/store/`,
+  the `@watchtower/store` unit on `:5281`, installed once per host by
+  `deploy/store/install.sh`. The gateway installers assert it and never start one
   (a second reader-writer on the same board would be a second source of truth).
 - **A published release.** The code is open source under the Apache License 2.0
   (`Copyright 2026 hc-watchtower contributors`); third-party material is
@@ -369,8 +369,8 @@ is checked in: `apps/watchtower/tools/cdp-probe.mjs`.
   release plan.
 - **Nothing but `herdr-core` and `pi`.** No other supervisor, harness or fleet
   backend — the CLI is `hc`, and it is the only one this app speaks.
-- **No separate stage database for the board.** Stage and prod share the lens, so
-  a card created on stage is a real card. A second lens would fix that; it is not
+- **No separate stage database for the board.** Stage and prod share the store, so
+  a card created on stage is a real card. A second store would fix that; it is not
   what is deployed.
 
 Start with [`docs/deployment.md`](./docs/deployment.md) — requirements, then the

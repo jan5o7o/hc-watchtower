@@ -1,7 +1,7 @@
 // What a run cost, as the lists and the chat read it.
 //
 // The gateway records the numbers (`server/sessions/usage.ts` parses pi's
-// transcript) and the lens keeps a card's copy; this module is only how they are
+// transcript) and the store keeps a card's copy; this module is only how they are
 // said. Two sentences, because they answer two questions:
 //
 //   * `usageSummary` — the line a person scans: `12.3k tok · $0.0024`, for a row

@@ -79,15 +79,15 @@ export function machineColorAt(index: number): string {
 export interface MachineIds {
   /** This gateway's id (`local`, `pop`) — sessions and the compose form use it. */
   id: string;
-  /** The lens id (`vps`, `machine-a`) — projects, spaces and placement use it. */
-  lensId: string | null;
+  /** The store id (`vps`, `machine-a`) — projects, spaces and placement use it. */
+  storeId: string | null;
   /**
    * The core's own name (`machine-a-hc`, `machine-c`), for a machine the core dials
-   * that `machines.json` has no row for. Such a machine has no lens id here, yet
-   * a project's space can still name it — the lens was given that id by whoever
+   * that `machines.json` has no row for. Such a machine has no store id here, yet
+   * a project's space can still name it — the store was given that id by whoever
    * placed the project there, and the fleet's habit is to name the machine after
    * the core's. The alias is safe because a *canonical* key always wins: a
-   * registered machine's lens id is never overwritten by another row's name.
+   * registered machine's store id is never overwritten by another row's name.
    */
   coreName?: string | null;
 }
@@ -95,11 +95,11 @@ export interface MachineIds {
 /**
  * Every spelling of every machine, resolved to the one colour that machine owns.
  *
- * A machine is keyed by its lens id when it has one (the id a project's space
+ * A machine is keyed by its store id when it has one (the id a project's space
  * carries) and by the gateway id otherwise (a core-only machine, which cannot
  * own a project but still gets its dot on its own card). Both spellings are
  * aliases of that key, so a caller may pass whichever id it holds — which is the
- * whole trap this app has fallen into twice: a gateway id in a lens field names
+ * whole trap this app has fallen into twice: a gateway id in a store field names
  * a machine that does not exist.
  *
  * Canonical keys win over aliases if the two vocabularies ever collide, because
@@ -107,7 +107,7 @@ export interface MachineIds {
  */
 export function machineColorMap(machines: readonly MachineIds[]): Map<string, string> {
   const perMachine = machines.map((machine) => ({
-    key: machine.lensId ?? machine.id,
+    key: machine.storeId ?? machine.id,
     machine,
   }));
   const keys = [...new Set(perMachine.map((entry) => entry.key))].sort((a, b) => a.localeCompare(b));
@@ -118,7 +118,7 @@ export function machineColorMap(machines: readonly MachineIds[]): Map<string, st
   for (const { key, machine } of perMachine) {
     const color = out.get(key);
     if (!color) continue;
-    for (const spelling of [machine.id, machine.lensId, machine.coreName]) {
+    for (const spelling of [machine.id, machine.storeId, machine.coreName]) {
       if (spelling && !out.has(spelling)) out.set(spelling, color);
     }
   }

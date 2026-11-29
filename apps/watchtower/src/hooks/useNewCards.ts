@@ -16,7 +16,7 @@
 //   the baseline, because opening another project would otherwise read as every
 //   card on it being new.
 // - **The optimistic card is not the one that shines.** A create draws the card
-//   under a `pending_` id before the lens has one, and the answer re-keys it a
+//   under a `pending_` id before the store has one, and the answer re-keys it a
 //   moment later; both look like an addition, and a pass started on the first
 //   would restart from brand the instant the second arrived — one card, two
 //   flashes, the second of them mid-fade. So the pass belongs to the *saved*

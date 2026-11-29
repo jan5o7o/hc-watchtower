@@ -3,11 +3,11 @@
 // A link row was add-and-remove only: a dashboard that moved, or a label that was
 // a typo, meant deleting the row and typing it again — a different row with a
 // different id, and a list that reads as if the link had been replaced rather
-// than corrected. The lens already answers `PATCH {label, body}` on a
+// than corrected. The store already answers `PATCH {label, body}` on a
 // `project_meta` row (and re-normalises the address there), so the gap was the
 // details tab's own wiring.
 //
-// The rule is pinned where it runs (`apps/watchtower-lens/src/server.test.ts`:
+// The rule is pinned where it runs (`packages/store/src/server.test.ts`:
 // an edit keeps the row's id and type, normalises the address, and falls back to
 // it when the label is cleared); what this file pins is the *wiring*, because a
 // write nobody sends is not a feature and no pure function can see it. The
@@ -31,7 +31,7 @@ function linksCard(): string {
 }
 
 describe('the details tab’s links card', () => {
-  test('edits a row through the lens’s own PATCH, not by remove-and-retype', () => {
+  test('edits a row through the store’s own PATCH, not by remove-and-retype', () => {
     const source = linksCard();
     // The one write an edit is: the row's own address, `PATCH`, the two fields.
     expect(source).toMatch(/method: 'PATCH'/);

@@ -21,7 +21,7 @@ const fileRows = () => [
     session: null,
     notes: 'the VPS own hc core; reached directly, no forward',
     hc: null,
-    lens_id: 'vps',
+    store_id: 'vps',
   },
   {
     id: 'pop',
@@ -31,13 +31,13 @@ const fileRows = () => [
     session: null,
     notes: 'the small one',
     hc: 'machine-b-hc',
-    lens_id: 'machine-b',
+    store_id: 'machine-b',
   },
 ];
 
 const cacheRows = (): ExistingRow[] => [
-  { id: 'local', label: 'machine-a (this server)', hc_name: null, lens_id: 'vps' },
-  { id: 'pop', label: 'machine-b', hc_name: 'machine-b-hc', lens_id: 'machine-b' },
+  { id: 'local', label: 'machine-a (this server)', hc_name: null, store_id: 'vps' },
+  { id: 'pop', label: 'machine-b', hc_name: 'machine-b-hc', store_id: 'machine-b' },
 ];
 
 const plan = (input: unknown, id = 'local', extra: { fileRows?: unknown[]; rows?: ExistingRow[] } = {}) =>
@@ -55,28 +55,28 @@ describe('planMachineEdit — the row an edit writes', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.plan.target).toBe('machine-b');
-    expect(result.plan.lensId).toBe('vps');
+    expect(result.plan.storeId).toBe('vps');
     expect(result.plan.row).toEqual({
       ...fileRows()[0],
       target: 'machine-b',
-      lens_id: 'vps',
+      store_id: 'vps',
     });
   });
 
   test('the board id alone is the whole edit', () => {
-    const result = plan({ lensId: 'vps2' });
+    const result = plan({ storeId: 'vps2' });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.plan.lensId).toBe('vps2');
+    expect(result.plan.storeId).toBe('vps2');
     expect(result.plan.target).toBeNull();
-    expect(result.plan.row.lens_id).toBe('vps2');
+    expect(result.plan.row.store_id).toBe('vps2');
   });
 
   test('both fields in one request', () => {
-    const result = plan({ target: 'deploy@machine-b', lensId: 'machine-b' }, 'pop');
+    const result = plan({ target: 'deploy@machine-b', storeId: 'machine-b' }, 'pop');
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.plan.row).toMatchObject({ target: 'deploy@machine-b', lens_id: 'machine-b' });
+    expect(result.plan.row).toMatchObject({ target: 'deploy@machine-b', store_id: 'machine-b' });
   });
 
   test('null clears a target — "no ssh path here" is a real answer', () => {
@@ -94,26 +94,26 @@ describe('planMachineEdit — the row an edit writes', () => {
   });
 
   test('null clears the board id — the column must not keep the old one', () => {
-    const result = plan({ lensId: null }, 'pop');
+    const result = plan({ storeId: null }, 'pop');
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.plan.row.lens_id).toBeNull();
-    expect(result.plan.lensId).toBeNull();
+    expect(result.plan.row.store_id).toBeNull();
+    expect(result.plan.storeId).toBeNull();
   });
 
   test('values are trimmed before they are stored', () => {
-    const result = plan({ target: '  machine-b  ', lensId: ' pop ' });
+    const result = plan({ target: '  machine-b  ', storeId: ' pop ' });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.plan.row.target).toBe('machine-b');
-    expect(result.plan.row.lens_id).toBe('pop');
+    expect(result.plan.row.store_id).toBe('pop');
   });
 
-  test('the registry key spelling `lens_id` is accepted as well', () => {
-    const result = plan({ lens_id: 'vps3' });
+  test('the registry key spelling `store_id` is accepted as well', () => {
+    const result = plan({ store_id: 'vps3' });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.plan.row.lens_id).toBe('vps3');
+    expect(result.plan.row.store_id).toBe('vps3');
   });
 });
 
@@ -140,23 +140,23 @@ describe('planMachineEdit — refusals', () => {
       ok: false,
       status: 400,
       error: 'unknown_field',
-      detail: '"label" is not editable here — this route edits "target" and "lensId"',
+      detail: '"label" is not editable here — this route edits "target" and "storeId"',
     });
   });
 
   test('fields that would be drawn must stay on one line and in range', () => {
     expect(plan({ target: 'a\nb' })).toMatchObject({ status: 400, error: 'invalid_target' });
     expect(plan({ target: 'x'.repeat(201) })).toMatchObject({ error: 'invalid_target' });
-    expect(plan({ lensId: 'no spaces allowed' })).toMatchObject({ status: 400, error: 'invalid_lens_id' });
-    expect(plan({ lensId: '-leading' })).toMatchObject({ error: 'invalid_lens_id' });
-    expect(plan({ lensId: 'x'.repeat(65) })).toMatchObject({ error: 'invalid_lens_id' });
+    expect(plan({ storeId: 'no spaces allowed' })).toMatchObject({ status: 400, error: 'invalid_store_id' });
+    expect(plan({ storeId: '-leading' })).toMatchObject({ error: 'invalid_store_id' });
+    expect(plan({ storeId: 'x'.repeat(65) })).toMatchObject({ error: 'invalid_store_id' });
   });
 
   test('a board id another file row holds is not shared', () => {
-    expect(plan({ lensId: 'machine-b' }, 'local')).toEqual({
+    expect(plan({ storeId: 'machine-b' }, 'local')).toEqual({
       ok: false,
       status: 409,
-      error: 'lens_id_taken',
+      error: 'store_id_taken',
       detail: 'board machine id "machine-b" is already used by machine-b',
     });
   });
@@ -164,16 +164,16 @@ describe('planMachineEdit — refusals', () => {
   test('a board id only the cache knows about is not shared either', () => {
     const rows: ExistingRow[] = [
       ...cacheRows(),
-      { id: 'ghost', label: 'a deleted row still in the cache', hc_name: null, lens_id: 'ghost' },
+      { id: 'ghost', label: 'a deleted row still in the cache', hc_name: null, store_id: 'ghost' },
     ];
-    expect(plan({ lensId: 'ghost' }, 'local', { rows })).toMatchObject({
+    expect(plan({ storeId: 'ghost' }, 'local', { rows })).toMatchObject({
       ok: false,
       status: 409,
-      error: 'lens_id_taken',
+      error: 'store_id_taken',
     });
   });
 
   test('keeping the row\'s own board id is not a collision', () => {
-    expect(plan({ lensId: 'vps', target: 'local' }, 'local')).toMatchObject({ ok: true });
+    expect(plan({ storeId: 'vps', target: 'local' }, 'local')).toMatchObject({ ok: true });
   });
 });

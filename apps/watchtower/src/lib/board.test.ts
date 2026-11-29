@@ -248,7 +248,7 @@ describe('runEdge', () => {
 describe('optimisticCard', () => {
   const draft = { title: '  ship it  ', brief: ' do the thing ', acceptance: ' bun test x ', branch: '  ' };
 
-  test('is the card the lens would write, in backlog, with trimmed fields', () => {
+  test('is the card the store would write, in backlog, with trimmed fields', () => {
     const card = optimisticCard('pending_1', 'p1', draft, [], { now: NOW });
     expect(card).toMatchObject({
       id: 'pending_1',
@@ -274,7 +274,7 @@ describe('optimisticCard', () => {
     expect(optimisticCard('pending_1', 'p1', draft, cards, { now: NOW }).position).toBe(8);
   });
 
-  test('a lane with no cards starts at 0, like the lens', () => {
+  test('a lane with no cards starts at 0, like the store', () => {
     expect(optimisticCard('pending_1', 'p1', draft, [{ state: 'ready', position: 9 }], { now: NOW }).position).toBe(0);
   });
 
@@ -350,7 +350,7 @@ describe('doneTestChoices', () => {
     expect(doneTestChoices([...values].reverse())).toEqual([...values].reverse());
   });
 
-  test('duplicates collapse and whitespace is trimmed to the value the lens stores', () => {
+  test('duplicates collapse and whitespace is trimmed to the value the store stores', () => {
     expect(doneTestChoices(['  bun run test  ', 'bun run test', '\n'])).toEqual(['bun run test']);
   });
 
@@ -639,7 +639,7 @@ describe('promisedCard', () => {
 
   test('a queue is a row on a card that stays ready, drawn in doing', () => {
     const card = promisedCard(ready(), 'queue', target, { now: NOW });
-    // The lane is the lens's, not the queue's: the row is what the request made.
+    // The lane is the store's, not the queue's: the row is what the request made.
     expect(card.state).toBe('ready');
     // The request's target goes in the row, and the card keeps no run target: a
     // queued card that has not started has nowhere it is running.
@@ -682,7 +682,7 @@ describe('unqueuedCard', () => {
     queue: wait({ requestedAt: 1 }) as CardQueue | null,
   };
 
-  test('takes the row back and leaves the lane to the lens', () => {
+  test('takes the row back and leaves the lane to the store', () => {
     const next = unqueuedCard(card);
     expect(next.queue).toBeNull();
     // The card was stored `ready` the whole time the pill covered the lane, so
@@ -802,7 +802,7 @@ describe('newlyListed', () => {
 });
 
 describe('isPendingCard', () => {
-  test('the id a create invents is told apart from one the lens assigned', () => {
+  test('the id a create invents is told apart from one the store assigned', () => {
     expect(isPendingCard('pending_2b8e4d10-7c3f-4a92-b5e6-9f1a3c7d5e80')).toBe(true);
     expect(isPendingCard('task_4eed1d1b4b81')).toBe(false);
     // Not a substring test: a card whose title or slug mentions "pending" is a

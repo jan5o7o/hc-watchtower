@@ -35,7 +35,7 @@ describe('archivedCardsOf', () => {
         archivedAt: 1_794_468_445_378,
         updatedAt: 1_794_468_445_000,
         sessionId: 's-1',
-        // The lens recorded no cost for this card's run (an older card, or a run
+        // The store recorded no cost for this card's run (an older card, or a run
         // whose transcript was gone) — which is not the same as a free one.
         usage: null,
       },
@@ -43,8 +43,8 @@ describe('archivedCardsOf', () => {
     expect(rows[0]).not.toHaveProperty('acceptance');
   });
 
-  it('drops a row with no archive stamp, which is what an older lens answers', () => {
-    // Pre-v9 lens: the cards come back, but nothing says when they were put
+  it('drops a row with no archive stamp, which is what an older store answers', () => {
+    // Pre-v9 store: the cards come back, but nothing says when they were put
     // away. A list that claimed otherwise would be inventing the one fact the
     // page exists to show.
     const rows = archivedCardsOf([{ id: 'task_a', projectId: '13', title: 'done, not archived' }]);
@@ -158,7 +158,7 @@ describe('archivedListWith / archivedListWithout', () => {
     sessionId: null,
   });
 
-  it('puts a new row where the lens will: newest first', () => {
+  it('puts a new row where the store will: newest first', () => {
     const rows = [row('old', 1_000), row('middle', 2_000)];
     expect(archivedListWith(rows, row('new', 3_000)).map((r) => r.id)).toEqual(['new', 'middle', 'old']);
   });

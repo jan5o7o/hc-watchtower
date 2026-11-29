@@ -28,20 +28,20 @@ const CAPTION = 'font-mono text-[0.625rem] text-muted-foreground';
 export default function EditMachine({
   id,
   target,
-  lensId,
+  storeId,
   open,
   onOpenChange,
 }: {
   id: string;
   target: string | null;
-  lensId: string | null;
+  storeId: string | null;
   /** Controlled: the settings section's button opens the form it owns. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const client = useQueryClient();
   const [sshTarget, setSshTarget] = useState(target ?? '');
-  const [boardId, setBoardId] = useState(lensId ?? '');
+  const [boardId, setBoardId] = useState(storeId ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,7 +56,7 @@ export default function EditMachine({
           // Empty means clearing it, which both fields allow and the API stores
           // as null. A whitespace-only field is the same gesture.
           target: sshTarget.trim() || null,
-          lensId: boardId.trim() || null,
+          storeId: boardId.trim() || null,
         }),
       });
       // Read the body as text and parse inside a guard: a write behind a down

@@ -363,8 +363,8 @@ function DetailsPanel({ machine, now }: { machine: MachineRow; now: number }) {
       </Fact>
 
       <Fact label="board machine id">
-        {machine.lens_id ? (
-          <span className="font-mono">{machine.lens_id}</span>
+        {machine.store_id ? (
+          <span className="font-mono">{machine.store_id}</span>
         ) : (
           <span className="text-muted-foreground">not on the board — no project can be placed here</span>
         )}
@@ -474,8 +474,8 @@ function SettingsPanel({ machine }: { machine: MachineRow }) {
               )}
             </Fact>
             <Fact label="board machine id">
-              {machine.lens_id ? (
-                <span className="font-mono">{machine.lens_id}</span>
+              {machine.store_id ? (
+                <span className="font-mono">{machine.store_id}</span>
               ) : (
                 <span className="text-muted-foreground">none</span>
               )}
@@ -484,7 +484,7 @@ function SettingsPanel({ machine }: { machine: MachineRow }) {
           <EditMachine
             id={machine.id}
             target={machine.target}
-            lensId={machine.lens_id}
+            storeId={machine.store_id}
             open={editing}
             onOpenChange={setEditing}
           />

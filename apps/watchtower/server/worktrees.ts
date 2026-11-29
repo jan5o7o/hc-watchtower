@@ -20,15 +20,15 @@
 //     person's checkout, years); a worktree is where one run lived (machinery,
 //     swept). So worktrees are not written into the project's `workspace` rows,
 //     they never become the default space, and their paths are not validated by
-//     the lens's `validateSpacePath` — they live under `WORKTREES_ROOT`, which
-//     the lens knows nothing about.
+//     the store's `validateSpacePath` — they live under `WORKTREES_ROOT`, which
+//     the store knows nothing about.
 //
 // The preview half of a worktree (a clean, and then a heavier install/build) is
 // not here: this module creates, lists and removes checkouts, and nothing else.
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { WORKTREES_ROOT, lensBase } from './config';
-import { lensFetch } from './lens';
+import { WORKTREES_ROOT, storeBase } from './config';
+import { storeFetch } from './store';
 import {
   db,
   deleteWorktreeRow,
@@ -43,7 +43,7 @@ import {
 } from './db';
 import { expandHome, resolvePath, runHcText } from './fleet/hc';
 
-/** The machine a worktree lives on, as hc and the lens each name it. */
+/** The machine a worktree lives on, as hc and the store each name it. */
 function machineRow(id: string): MachineRow | undefined {
   return listMachines().find((machine) => machine.id === id && machine.enabled === 1);
 }
@@ -161,7 +161,7 @@ export function worktreeSlug(branch: string): string {
   return slug || 'worktree';
 }
 
-/** A project's name as a path segment — the lens's name, slugified. */
+/** A project's name as a path segment — the store's name, slugified. */
 export function projectSlug(name: string, id: string): string {
   const slug = name
     .trim()
@@ -241,23 +241,23 @@ export function dirtyFiles(status: string): string[] {
     .slice(0, 8);
 }
 
-/** The project as the lens has it, or null when the lens is down or does not know it. */
-async function lensProject(projectId: string): Promise<LensProject | null> {
+/** The project as the store has it, or null when the store is down or does not know it. */
+async function storeProject(projectId: string): Promise<StoreProject | null> {
   try {
-    const res = await lensFetch(`/projects`, {
+    const res = await storeFetch(`/projects`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(3_000),
     });
     if (!res.ok) return null;
-    const rows = (await res.json()) as LensProject[];
+    const rows = (await res.json()) as StoreProject[];
     return (rows ?? []).find((row) => row?.id === projectId) ?? null;
   } catch {
     return null;
   }
 }
 
-/** The shape of a row on the lens's `/projects` that a worktree needs. */
-interface LensProject {
+/** The shape of a row on the store's `/projects` that a worktree needs. */
+interface StoreProject {
   id: string;
   name: string;
   /** Null for a workspace-anchored project: the checkout is the only copy. */
@@ -272,7 +272,7 @@ interface LensProject {
  *
  * Only `http`/`https` reach an `<a href>` and an agent's shell: a `javascript:`
  * URL is a script somebody else wrote, and `file:` is a local path pretending to
- * be an address. The lens normalises project links the same way (a bare host gets
+ * be an address. The store normalises project links the same way (a bare host gets
  * `https://`), because a person typing `localhost:3001` means the obvious thing.
  */
 export function normalisePreviewUrl(raw: string): { ok: true; url: string | null } | { ok: false; detail: string } {
@@ -441,9 +441,9 @@ export async function createWorktree(input: {
   }
 
   // The project, for its name (a path segment) and its checkouts on this machine.
-  const found = await lensProject(input.projectId);
+  const found = await storeProject(input.projectId);
   if (!found) {
-    return { ok: false, status: 404, error: 'project_not_found', detail: 'the lens does not know that project' };
+    return { ok: false, status: 404, error: 'project_not_found', detail: 'the store does not know that project' };
   }
 
   // A worktree needs a repository to be a worktree *of*. A project whose checkout
@@ -458,8 +458,8 @@ export async function createWorktree(input: {
     };
   }
 
-  const lensId = machine.watchtower_id;
-  const spaces = (found.workspaces ?? []).filter((space) => space.path && space.machineId === lensId);
+  const storeId = machine.watchtower_id;
+  const spaces = (found.workspaces ?? []).filter((space) => space.path && space.machineId === storeId);
   const repo = spaces.find((space) => space.isDefault) ?? spaces[0];
   if (!repo?.path) {
     // Say which machines *could* take it: "no checkout" on the one you picked is
@@ -666,12 +666,12 @@ export async function removeWorktree(
  */
 /** Whether the project has a repo to cut from, for the panel's own copy. */
 export async function projectHasRepo(projectId: string): Promise<boolean> {
-  const project = await lensProject(projectId);
+  const project = await storeProject(projectId);
   return Boolean(project?.repo);
 }
 
 export async function gitWorktreesFor(projectId: string): Promise<GitWorktree[]> {
-  const project = await lensProject(projectId);
+  const project = await storeProject(projectId);
   if (!project?.repo) return [];
   const space = (project.workspaces ?? []).find((entry) => entry.path);
   if (!space?.path) return [];

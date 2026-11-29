@@ -3,7 +3,7 @@
 // One row shape in two places — the global `/archive` page and the board it
 // belongs to (the `archived` label beside `tasks`) — because they are
 // the same list read from two directions. A card in `done` leaves the board a
-// day after it got there, on the lens's own clock (`archiveStaleTasks`), and a
+// day after it got there, on the store's own clock (`archiveStaleTasks`), and a
 // person who does not want to wait archives it from the card itself. Either way
 // it is a flag, never a delete: the brief, the done test and the session id are
 // still there, so restoring it returns the card to the lane it left.
@@ -125,7 +125,7 @@ export default function ArchiveList({ cards, projectNames, showProject = true, n
       // the board still has nothing — so check the fact, not the status.
       const row = body as { archivedAt?: unknown } | null;
       if (row && row.archivedAt !== null && row.archivedAt !== undefined) {
-        throw new Error('the lens answered 200 but the card is still archived');
+        throw new Error('the store answered 200 but the card is still archived');
       }
       return id;
     },
@@ -182,7 +182,7 @@ export default function ArchiveList({ cards, projectNames, showProject = true, n
         >
           {/* A row is always one row: restoring takes it out of the list with the
               same shrink-and-fade an archived card leaves a lane with, and a card
-              archived while this list is open grows in where the lens will put
+              archived while this list is open grows in where the store will put
               it. No enter animation on first mount — the page did not change. */}
           <AnimatePresence initial={false}>
           {paged.rows.map((card) => {
@@ -358,10 +358,10 @@ function ArchivePager({ page, onChange }: { page: ArchivePage; onChange: (page: 
 /**
  * What the run that worked this card left behind.
  *
- * The card's `sessionId` is the lens's pointer; the session row (its kind, its
+ * The card's `sessionId` is the store's pointer; the session row (its kind, its
  * title, whether this gateway tracks it at all) is this process's. A card can
  * point at a run another instance started — one host can run more than one gateway
- * on one lens — and that is the one case where the honest answer is "not here"
+ * on one store — and that is the one case where the honest answer is "not here"
  * rather than an empty transcript: the file lives on the machine and in the
  * other instance's table, and this one cannot address it.
  *
@@ -433,7 +433,7 @@ function ArchivedSessionRead({
         {title} · {session.kind === 'terminal' ? 'terminal' : 'pi'} · {session.state}
       </p>
       {/* The card's record first: it is the copy that belongs to the finished
-          work. The session row's is the fallback for a card the lens recorded
+          work. The session row's is the fallback for a card the store recorded
           nothing on (an older card, another instance's run). */}
       <SessionLog
         sessionId={session.id}

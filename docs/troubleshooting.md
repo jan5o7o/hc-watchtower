@@ -8,7 +8,7 @@ Two things to read first:
 - **`./doctor.sh`** (`bun run doctor`) is the mechanical half of this document.
   Eight checks in the order that names the fault: tools and versions, `hc` and its
   machine list, the gateway's **own** ssh link per machine, `python3`, `pi` in the
-  login shell, the bind and the data dir, the lens, and the port. It reads the
+  login shell, the bind and the data dir, the store, and the port. It reads the
   registry and never opens a database, so it is safe against a live host.
 - **Three reasons, never collapsed.** A failed read can mean "nobody configured
   it", "it is configured and wrong", or "the tool is missing on that machine".
@@ -23,7 +23,7 @@ Placeholders: `you`, `/home/you`, `machine-a`, `gateway.example.com`.
 
 | symptom | most likely cause | first command |
 |---|---|---|
-| the page loads, nothing answers | the shell is static and public; `/api` is gated and downstream of `hc`/the lens | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5270/api/health` |
+| the page loads, nothing answers | the shell is static and public; `/api` is gated and downstream of `hc`/the store | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5270/api/health` |
 | login submits, login comes back | password refused, brake hit, or no cookie kept | `curl -i -u you:pass http://127.0.0.1:5270/api/auth` |
 | `429 too_many_attempts` | login brake: 8 failures / 10 min per client | `sudo journalctl -u hc-watchtower \| grep 'failed login'` |
 | every write answers `403 cross_origin_write` | the proxy sends `Host $host`, which drops the port | the failing write's response body (§1.3) |
@@ -37,8 +37,8 @@ Placeholders: `you`, `/home/you`, `machine-a`, `gateway.example.com`.
 | `/api/health` `pi.reason: "unreachable"` | `hc` could not ask the machine — a different fact | `hc machine ls --json` |
 | session create answers `spawn_failed` | pi absent, or the cwd does not exist there | `hc ls --all --json` |
 | start a card: `409 checkout_busy` | another run holds that directory | the card's own message names the holder |
-| `/api/projects` `502 lens_unreachable` | the lens is down or `WATCHTOWER_LENS_URL` is wrong | `curl -fsS http://127.0.0.1:5281/health` |
-| card reads `502 contract_mismatch` | gateway and lens from different builds | `curl -fsS http://127.0.0.1:5281/health` |
+| `/api/projects` `502 store_unreachable` | the store is down or `WATCHTOWER_STORE_URL` is wrong | `curl -fsS http://127.0.0.1:5281/health` |
+| card reads `502 contract_mismatch` | gateway and store from different builds | `curl -fsS http://127.0.0.1:5281/health` |
 | status pills blank, `finished 24m` never appears | `hc` older than 0.1.17, or its `status` shape changed again | `hc --version` |
 | a machine lists terminals but cannot be started on | it is dialed by `hc` and absent from `machines.json` | the machine card says `register me` |
 | the process exits at boot | empty registry, auth off on a reachable bind, short `AUTH_SECRET` | `sudo journalctl -u hc-watchtower -n 20` |
@@ -63,7 +63,7 @@ curl -s -o /dev/null -w 'api   %{http_code}\n' http://127.0.0.1:5270/api/health
 curl -s http://127.0.0.1:5270/api/health | head -c 400
 ```
 
-`/api/health` is the one route that answers without `hc` or the lens being up. It
+`/api/health` is the one route that answers without `hc` or the store being up. It
 reports the gateway, `hc`, the cache path and machine count, `pi` on this host,
 and the uptime.
 
@@ -313,42 +313,42 @@ that says so.
 
 ---
 
-## 3. The board and the lens
+## 3. The board and the store
 
-### 3.1 `502 lens_unreachable`
+### 3.1 `502 store_unreachable`
 
-**What it means.** The gateway is up and the lens is not, or `WATCHTOWER_LENS_URL`
+**What it means.** The gateway is up and the store is not, or `WATCHTOWER_STORE_URL`
 points somewhere with nothing behind it. The gateway starts anyway, and this is a
 per-request 502 rather than a boot failure: every route that does not read a card
-works without the lens. Sessions, terminals, chat and the fleet are unaffected.
+works without the store. Sessions, terminals, chat and the fleet are unaffected.
 
 **Confirm.**
 
 ```bash
 curl -fsS http://127.0.0.1:5281/health
-sudo systemctl status watchtower-lens
-sudo journalctl -u watchtower-lens -n 60 --no-pager
-./doctor.sh                    # "lens not answering at …"
+sudo systemctl status @watchtower/store
+sudo journalctl -u @watchtower/store -n 60 --no-pager
+./doctor.sh                    # "store not answering at …"
 ```
 
-**Fix.** `./deploy/lens/install.sh` installs or repairs the lens in one pass —
+**Fix.** `./deploy/store/install.sh` installs or repairs the store in one pass —
 rsync, unit, restart, then a health check that prints the answer or dies with the
-journal. If the lens exits at boot, the journal holds one of two refusals: a bind
-that is not loopback without `WATCHTOWER_LENS_TOKEN`, or a database it cannot
-migrate. Never start a second lens to "work around" the first: a second writer for
+journal. If the store exits at boot, the journal holds one of two refusals: a bind
+that is not loopback without `WATCHTOWER_STORE_TOKEN`, or a database it cannot
+migrate. Never start a second store to "work around" the first: a second writer for
 the same board is worse than none.
 
 ### 3.2 `502 contract_mismatch`
 
-**What it means.** The gateway and the lens are different builds. The body carries
+**What it means.** The gateway and the store are different builds. The body carries
 `expected` and `got`, and the boot line says it in words:
 
 ```
-  lens    CONTRACT MISMATCH — this gateway expects 4, the lens at … reports …
+  store    CONTRACT MISMATCH — this gateway expects 4, the store at … reports …
 ```
 
 The contract version is the shape of the card and project reads; it is compared
-against the lens's `GET /health` at boot and per card read.
+against the store's `GET /health` at boot and per card read.
 
 **Confirm.**
 
@@ -357,8 +357,8 @@ curl -fsS http://127.0.0.1:5281/health      # {"ok":true,"contract":4,…}
 sudo journalctl -u hc-watchtower | grep -i contract
 ```
 
-**Fix.** Deploy the gateway and the lens together. A gateway from a newer release
-against an older lens (or the reverse) is the only cause; there is no
+**Fix.** Deploy the gateway and the store together. A gateway from a newer release
+against an older store (or the reverse) is the only cause; there is no
 compatibility mode, deliberately, because a half-understood card is a card that
 moves wrongly.
 
@@ -395,7 +395,7 @@ curl -s -u you:pass http://127.0.0.1:5270/api/machines/core | head -c 400
 
 **Fix.** Register it from that card's `settings` tab: the form is prefilled from
 the core (label, the ssh target *this gateway* uses, the board's machine id), and
-one write does three things — the registry file, the cache row, then the lens's
+one write does three things — the registry file, the cache row, then the store's
 machine row. A refusal from the board undoes the first two on purpose, because a
 machine the board cannot place work on is a half-registration.
 
@@ -477,8 +477,8 @@ watchtower: refusing to bind 0.0.0.0 without credentials — anyone who can reac
 A warning is not a control. Set `BASIC_AUTH_USER` / `BASIC_AUTH_PASS`, bind
 `127.0.0.1`, or — for a genuinely private interface — set
 `WATCHTOWER_ALLOW_INSECURE_BIND=1`, which binds and says so loudly at boot. The
-lens has the mirror of this rule: a non-loopback bind needs
-`WATCHTOWER_LENS_TOKEN` on both sides.
+store has the mirror of this rule: a non-loopback bind needs
+`WATCHTOWER_STORE_TOKEN` on both sides.
 
 ### 5.3 `AUTH_SECRET must be at least 32 characters`
 

@@ -5,7 +5,7 @@
 #   ./install.sh --dry-run       # ask, print every change, touch nothing
 #   ./install.sh --yes           # no questions: flags, environment, then the defaults
 #   ./install.sh --no-systemd    # write the env file and print how to run it by hand
-#   ./install.sh --lens-only     # just the lens (one per host; every gateway shares it)
+#   ./install.sh --store-only     # just the store (one per host; every gateway shares it)
 #
 #   --prefix DIR   where the release lives        [~/apps/hc-watchtower]
 #   --data DIR     where its state lives          [~/.local/share/watchtower]
@@ -13,7 +13,7 @@
 #   --bind ADDR    the address it binds           [127.0.0.1]
 #   --auth         always require a password      (default: only when not loopback)
 #   --no-auth      never require one              (refused off loopback, by the app)
-#   --no-lens      do not install the lens on this host
+#   --no-store      do not install the store on this host
 #   --single       this host is the whole fleet: no registry file written (default with --yes)
 #   --fleet        start the registry from deploy/machines.example.json
 #
@@ -26,7 +26,7 @@
 # It is deliberately boring. What it will never do:
 #   · overwrite `machines.json` — a registry is what this host *is*, not a default
 #   · touch an existing database, or delete one
-#   · invent a machine, a lens id, or a stream path
+#   · invent a machine, a store id, or a stream path
 #   · overwrite an env file that already exists (it holds the credential)
 #   · run without saying what it is about to change: `--dry-run` first
 #
@@ -44,15 +44,15 @@ DATA=${WATCHTOWER_DATA:-$HOME/.local/share/watchtower}
 SERVICE=${SERVICE:-hc-watchtower}
 PORT=${PORT:-5270}
 HOST=${HOST:-}
-LENS_SERVICE=${LENS_SERVICE:-watchtower-lens}
+WATCHTOWER_STORE_SERVICE=${WATCHTOWER_STORE_SERVICE:-@watchtower/store}
 DRY=0
 SYSTEMD=1
 GATEWAY=1
-LENS=1
+STORE=1
 YES=0
 AUTH=            # empty = decide from the bind address
 PREFIX_GIVEN=0; DATA_GIVEN=0; PORT_GIVEN=0; HOST_GIVEN=0
-SYSTEMD_GIVEN=0; AUTH_GIVEN=0; LENS_GIVEN=0
+SYSTEMD_GIVEN=0; AUTH_GIVEN=0; STORE_GIVEN=0
 FLEET=            # empty = ask (a terminal) or the old behaviour (no terminal)
 FLEET_GIVEN=0
 
@@ -69,9 +69,9 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1 ;;
     --no-systemd) SYSTEMD=0; SYSTEMD_GIVEN=1 ;;
     --systemd) SYSTEMD=1; SYSTEMD_GIVEN=1 ;;
-    --lens-only) GATEWAY=0 ;;
-    --gateway-only) LENS=0; LENS_GIVEN=1 ;;
-    --no-lens) LENS=0; LENS_GIVEN=1 ;;
+    --store-only) GATEWAY=0 ;;
+    --gateway-only) STORE=0; STORE_GIVEN=1 ;;
+    --no-store) STORE=0; STORE_GIVEN=1 ;;
     --yes | -y) YES=1 ;;
     --single) FLEET=0; FLEET_GIVEN=1 ;;
     --fleet) FLEET=1; FLEET_GIVEN=1 ;;
@@ -278,7 +278,7 @@ if [ "$GATEWAY" -eq 1 ]; then
   fi
 
   if [ "$DATA_GIVEN" -eq 0 ]; then
-    ask DATA "Where should its state live? (the cache; the lens keeps the board)" "$DATA"
+    ask DATA "Where should its state live? (the cache; the store keeps the board)" "$DATA"
   fi
 
   if [ "$PORT_GIVEN" -eq 0 ]; then
@@ -328,13 +328,13 @@ if [ "$GATEWAY" -eq 1 ]; then
     [ "$RUNHOW" = 1 ] && SYSTEMD=1 || SYSTEMD=0
   fi
 
-  if [ "$LENS" -eq 1 ] && [ "$LENS_GIVEN" -eq 0 ]; then
+  if [ "$STORE" -eq 1 ] && [ "$STORE_GIVEN" -eq 0 ]; then
     if curl -fsS --max-time 3 http://127.0.0.1:5281/health >/dev/null 2>&1; then
-      LENS=0
-      say "a lens already answers on :5281 — this host has one, sharing it"
+      STORE=0
+      say "a store already answers on :5281 — this host has one, sharing it"
     else
-      ask_yes WANT_LENS "Install the lens too? (the board — one per host, every gateway shares it)" y
-      [ "$WANT_LENS" = y ] || LENS=0
+      ask_yes WANT_STORE "Install the store too? (the board — one per host, every gateway shares it)" y
+      [ "$WANT_STORE" = y ] || STORE=0
     fi
   fi
 
@@ -362,7 +362,7 @@ if [ "$GATEWAY" -eq 1 ]; then
   else
     say "runs      by hand (the line to run it is printed at the end)"
   fi
-  [ "$LENS" -eq 1 ] && say "lens      install on this host (127.0.0.1:5281)" || say "lens      use the one already on this host"
+  [ "$STORE" -eq 1 ] && say "store      install on this host (127.0.0.1:5281)" || say "store      use the one already on this host"
   [ "$FLEET" -eq 0 ] && say "machines  this host only (the gateway derives it; no registry written)" || say "machines  start from deploy/machines.example.json — edit it before adding machines"
   say "build     bun install (if needed) + bun run build"
 
@@ -375,27 +375,27 @@ if [ "$GATEWAY" -eq 1 ]; then
   fi
 fi
 
-# ── 3. the lens: once per host, and never a second one ──────────────────────
-if [ "$LENS" -eq 1 ]; then
-  step "the lens (one per host, shared by every gateway)"
+# ── 3. the store: once per host, and never a second one ──────────────────────
+if [ "$STORE" -eq 1 ]; then
+  step "the store (one per host, shared by every gateway)"
   if curl -fsS --max-time 3 http://127.0.0.1:5281/health >/dev/null 2>&1; then
-    say "already answering on :5281 — leaving it alone (a second lens is a second writer)"
+    say "already answering on :5281 — leaving it alone (a second store is a second writer)"
   elif ! command -v systemctl >/dev/null 2>&1; then
-    # No systemd (macOS, a container, a first look): the lens installer writes a
+    # No systemd (macOS, a container, a first look): the store installer writes a
     # unit, so it would fail here anyway. Say the line that runs it instead — and
     # say it again at the end, where the gateway's own run line is.
-    LENS_BY_HAND=1
-    say "no systemd on this host — the lens runs by hand: $BUN run serve:lens"
+    STORE_BY_HAND=1
+    say "no systemd on this host — the store runs by hand: $BUN run serve:store"
   else
     if [ "$DRY" -eq 1 ]; then
-      run ./deploy/lens/install.sh
+      run ./deploy/store/install.sh
     else
-      SUDO=$SUDO BUN=$BUN ./deploy/lens/install.sh
+      SUDO=$SUDO BUN=$BUN ./deploy/store/install.sh
     fi
   fi
 fi
 
-[ "$GATEWAY" -eq 1 ] || { step "done (lens only)"; exit 0; }
+[ "$GATEWAY" -eq 1 ] || { step "done (store only)"; exit 0; }
 
 # ── 4. dependencies, build ──────────────────────────────────────────────────
 step "build"
@@ -447,7 +447,7 @@ if [ "$SYSTEMD" -eq 1 ]; then
         printf 'HOST=%s\n' "${HOST:-127.0.0.1}"
         printf 'WATCHTOWER_DATA=%s\n' "$DATA"
         printf 'WATCHTOWER_MACHINES=%s\n' "$DATA/machines.json"
-        printf 'WATCHTOWER_LENS_URL=http://127.0.0.1:5281\n'
+        printf 'WATCHTOWER_STORE_URL=http://127.0.0.1:5281\n'
       } | $SUDO tee "$ENVFILE" >/dev/null
       say "wrote $ENVFILE (mode 600)"
     fi
@@ -512,7 +512,7 @@ if is_loopback "${HOST:-127.0.0.1}"; then
 else
   say "open   http://${HOST}:$PORT   (put TLS and a proxy in front before this reaches the internet)"
 fi
-[ "${LENS_BY_HAND:-0}" = 1 ] && say "lens   $BUN run serve:lens   (a second terminal; without it /api/projects answers 502)"
+[ "${STORE_BY_HAND:-0}" = 1 ] && say "store   $BUN run serve:store   (a second terminal; without it /api/projects answers 502)"
 say "add    hc machine add <host> --name <name> --install, then ./doctor.sh --machine <name>"
 if [ "$DATA" != "$HOME/.local/share/watchtower" ] || [ "${PORT:-5270}" != 5270 ]; then
   # `doctor.sh` reads its answers from the environment, so a later run must be

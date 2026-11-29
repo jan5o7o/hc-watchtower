@@ -316,7 +316,7 @@ export default function TaskForm({
     >
       {/* The title is a box, not a line: "what has to get done" is the one field a
           person writes a sentence in, and a single-line input scrolled it away
-          from them at the first wrap. It is still a title — the lens trims and
+          from them at the first wrap. It is still a title — the store trims and
           slices it — so Enter makes a newline rather than submitting; the add
           button is the submit. */}
       <div className="relative">

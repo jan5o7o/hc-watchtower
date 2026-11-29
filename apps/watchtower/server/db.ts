@@ -48,7 +48,7 @@ db.run(`
     error         TEXT,
     -- The watchtower project this session belongs to, and its name at creation
     -- time. Null is a direct (throwaway) session. The name is a snapshot so the
-    -- list still reads when the lens is down.
+    -- list still reads when the store is down.
     project_id    TEXT,
     project_name  TEXT,
     created_at    INTEGER,
@@ -81,12 +81,12 @@ db.run(`
 
 // The cards an agent asked for, so asking twice is one card.
 //
-// Like `queue`, this is meaning this cache owns: the lens does not know a
+// Like `queue`, this is meaning this cache owns: the store does not know a
 // sentence was proposed, and hc has never heard of a board. The row is the claim
 // — `(session, turn, index)` is the identity of "the third CARD line of that
 // turn" — and it is written *before* the card is created, so two board reads (or
 // two ticks) cannot both create the same proposal. A creation that then fails
-// deletes the claim, which is what makes a lens outage a retry rather than a lost
+// deletes the claim, which is what makes a store outage a retry rather than a lost
 // request.
 db.run(`
   CREATE TABLE IF NOT EXISTS proposal (
@@ -196,12 +196,12 @@ export interface MachineRow {
   /** The machine's name in the hc core; null is the core's own machine. */
   hc_name: string | null;
   /**
-   * This machine's id in the lens (`vps`, `machine-a`), for project joins.
+   * This machine's id in the store (`vps`, `machine-a`), for project joins.
    *
    * The *column* keeps its old name: it is this cache's storage and the key
    * `/api/machines` returns, and both are left alone on purpose (the registry
-   * seed and every code identifier say `lens_id`; renaming the column would
-   * rewrite a live database for a word). See `MachineSeed.lens_id`.
+   * seed and every code identifier say `store_id`; renaming the column would
+   * rewrite a live database for a word). See `MachineSeed.store_id`.
    */
   watchtower_id: string | null;
   last_seen: number | null;
@@ -372,7 +372,7 @@ function writeMachineRow(machine: MachineSeed, keepBoardId: boolean): void {
       hc_name = excluded.hc_name,
       ${
         keepBoardId
-          ? `-- A registry that carries no lens id for a machine must not erase one this
+          ? `-- A registry that carries no store id for a machine must not erase one this
       -- cache already recorded (an older machines.json, a hand edit): no value is
       -- not the same answer as "none".
       watchtower_id = COALESCE(excluded.watchtower_id, machine.watchtower_id),`
@@ -387,7 +387,7 @@ function writeMachineRow(machine: MachineSeed, keepBoardId: boolean): void {
     $target: machine.target,
     $host_kind: machine.host_kind,
     $hc_name: machine.hc ?? null,
-    $watchtower_id: machine.lens_id ?? null,
+    $watchtower_id: machine.store_id ?? null,
     $session: machine.session,
     $notes: machine.notes,
   });
@@ -411,7 +411,7 @@ export function replaceMachineRow(machine: MachineSeed): void {
 }
 
 /**
- * Forget one row. The only caller is the rollback of a registration the lens
+ * Forget one row. The only caller is the rollback of a registration the store
  * then refused: the file is restored, so the cache row that came from it must
  * go too, or the page would keep a machine its registry no longer has.
  */
@@ -526,7 +526,7 @@ export function deleteCustodianLog(projectId: string, id: number): boolean {
 export interface WorktreeRecord {
   id: string;
   project_id: string;
-  /** The gateway's own machine id (`local`, `pop`), not the lens's. */
+  /** The gateway's own machine id (`local`, `pop`), not the store's. */
   machine_id: string;
   /** The checkout it was cut from — a space of the project on that machine. */
   repo_path: string;
@@ -743,7 +743,7 @@ export function deleteQueue(cardId: string): void {
  * The insert *is* the lock: `(session, turn, idx)` is primary, so a second
  * reader of the same transcript gets `false` and creates nothing. `card_id`
  * starts null (the card does not exist yet) and is filled in by
- * `confirmProposal` once the lens has it.
+ * `confirmProposal` once the store has it.
  */
 export function claimProposal(row: { sessionId: string; turn: number; idx: number }): boolean {
   const result = db.run(
@@ -783,13 +783,13 @@ export function proposalsBy(sessionId: string): Array<{ turn: number; idx: numbe
  * Rewrites the project id this cache wrote down for a project that has been
  * renumbered.
  *
- * The lens used to derive a project's id from its name (`p_etch`) and now it
+ * The store used to derive a project's id from its name (`p_etch`) and now it
  * assigns one (`"7"`), because the name is a label a person edits. Every row
  * here that names a project — a session and a custodian question — was written
- * before that, so it names an id the lens no longer has. `legacyId` on the
+ * before that, so it names an id the store no longer has. `legacyId` on the
  * project read is the bridge, and this is the one place those references are
  * moved. It is a cache repair, not a migration of truth: the rows are ours, the
- * projects are the lens's, and a row that cannot be matched is left alone
+ * projects are the store's, and a row that cannot be matched is left alone
  * rather than guessed at (its `project_name` still labels it in the list).
  */
 export function remapProjectId(from: string, to: string): number {
@@ -805,9 +805,9 @@ export function remapProjectId(from: string, to: string): number {
 /**
  * Keeps a session's `project_name` snapshot in step with a rename.
  *
- * The snapshot exists so a list still reads when the lens is down; a rename is
+ * The snapshot exists so a list still reads when the store is down; a rename is
  * the one moment it can become a word the project no longer has. Best effort by
- * design: the label is not truth, and the lens's name wins on the next read.
+ * design: the label is not truth, and the store's name wins on the next read.
  */
 export function renameProjectSnapshot(projectId: string, name: string): number {
   const result = db.run('UPDATE session SET project_name = ? WHERE project_id = ?', [name, projectId]);

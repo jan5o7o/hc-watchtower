@@ -77,9 +77,9 @@ export function needsPerson(card: BoardCardLike): boolean {
 /**
  * A card waiting its turn in a checkout: `ready` with a queue row.
  *
- * The queue is this cache's own row, not a lane the lens knows, so the card
+ * The queue is this cache's own row, not a lane the store knows, so the card
  * stays `ready` — moving it would be a second state for "about to run" that
- * nothing in the lens can clear. The board is what shows the wait: see
+ * nothing in the store can clear. The board is what shows the wait: see
  * `doingLane` and `doingCounts`.
  */
 export function isQueued(card: BoardCardLike): boolean {
@@ -442,7 +442,7 @@ export function runEdge(run: CardRun | null | undefined): string {
     : 'border-border hover:border-foreground/30';
 }
 
-/** The fields a create form writes, before either the lens or a person has seen them. */
+/** The fields a create form writes, before either the store or a person has seen them. */
 export interface NewCardDraft {
   title: string;
   brief: string;
@@ -470,15 +470,15 @@ export interface OptimisticCard {
 }
 
 /**
- * The card a create puts on the board before the lens has answered.
+ * The card a create puts on the board before the store has answered.
  *
- * It has the shape the lens writes, not a placeholder shape of its own: the
+ * It has the shape the store writes, not a placeholder shape of its own: the
  * lane, the pills and the editor read these fields, so a different shape would
  * mean a second renderer for "not saved yet" and the two would drift. The id is
- * local and never sent — `pending_` is not a card the lens knows about.
+ * local and never sent — `pending_` is not a card the store knows about.
  *
  * The position is the end of the lane the create writes, because that is where
- * the lens puts a new card. Lanes sort by position, so anywhere else would make
+ * the store puts a new card. Lanes sort by position, so anywhere else would make
  * the optimistic card jump when the real one lands.
  */
 export function optimisticCard(
@@ -490,7 +490,7 @@ export function optimisticCard(
 ): OptimisticCard {
   const state = options.state ?? 'backlog';
   const now = options.now ?? Date.now();
-  // `MAX(position) + 1`, or 0 in an empty lane — the lens's own rule.
+  // `MAX(position) + 1`, or 0 in an empty lane — the store's own rule.
   const last = cards.reduce((max, card) => (card.state === state ? Math.max(max, card.position) : max), -1);
   return {
     id,
@@ -543,7 +543,7 @@ export interface CheckoutCard {
  *
  * What is guessed is only what the request itself says — the lane a run occupies,
  * the target it names, and the queue row. Position, session id and the run's
- * later states belong to the lens and to hc, so they are left exactly as they
+ * later states belong to the store and to hc, so they are left exactly as they
  * were: an optimistic card is a first paint, not a second truth, and the board
  * read after the answer is what fills the joins in. A refusal puts the snapshot
  * back (the caller keeps it), which is the same animated revert a move makes.
@@ -568,7 +568,7 @@ export function promisedCard<
       ...card,
       // The lane is not what a queue changes: a queued card is stored `ready` and
       // *drawn* in `doing` (`isQueued` / `drawnLane`), so writing a lane here
-      // would be a second state nothing in the lens can clear.
+      // would be a second state nothing in the store can clear.
       //
       // The target goes in the *row* and not on the card: `machineId`/`cwd`
       // belong to a run, and a card that has not started yet has none.
@@ -675,10 +675,10 @@ export function removeCard<T extends { id: string }>(cards: readonly T[], id: st
 }
 
 /**
- * One card moved to another lane, before the lens has answered.
+ * One card moved to another lane, before the store has answered.
  *
  * The move is a state write and nothing else: position, run and queue are facts
- * the lens (or hc, through it) owns, and guessing them here would put a lie on
+ * the store (or hc, through it) owns, and guessing them here would put a lie on
  * the board that the answer then has to take back. A card already in the target
  * lane is returned untouched, so a repeated tap cannot bump `updatedAt` twice or
  * churn the list identity.
@@ -701,16 +701,16 @@ export function withCardState<T extends { id: string; state: string }>(
 }
 
 /**
- * The id prefix a card wears before the lens has given it one.
+ * The id prefix a card wears before the store has given it one.
  *
  * `optimisticCard` is the card the create form draws the instant the form is
- * submitted — the lens has not answered yet, so there is no id to key it by and
+ * submitted — the store has not answered yet, so there is no id to key it by and
  * one is invented. The answer replaces the row with the saved card, and this
  * prefix is the only mark that says which of two ids is the same card.
  */
 export const PENDING_PREFIX = 'pending_';
 
-/** True for the id a card wears before the lens has given it one. */
+/** True for the id a card wears before the store has given it one. */
 export function isPendingCard(id: string): boolean {
   return id.startsWith(PENDING_PREFIX);
 }

@@ -124,7 +124,7 @@ export interface DetailProject {
   anchor?: string;
   /**
    * The project's newest note — a view of the newest `meta` row of type `note`,
-   * carried for a lens or a gateway that predates the table. The list to read is
+   * carried for a store or a gateway that predates the table. The list to read is
    * `meta`; this is not a separate field of the record any more.
    */
   notes?: string | null;
@@ -138,7 +138,7 @@ export interface DetailProject {
    * a project's notes are a list now and not one paragraph.
    */
   meta?: MetaRow[];
-  /** Derived from `meta` by the lens, for a peer that predates it. */
+  /** Derived from `meta` by the store, for a peer that predates it. */
   links?: Array<{ id: string; label: string; url: string; createdAt?: number | null }>;
   images?: Array<{ id: string; name: string; mime: string; bytes: number; createdAt?: number | null }>;
   workspaces: Array<{
@@ -150,8 +150,8 @@ export interface DetailProject {
     /** What this space is for, in the owner's words; optional, often absent. */
     note?: string | null;
     /**
-     * The one space a session starts in, marked by the lens. Absent when the
-     * lens predates the marker, and `lib/spaces.ts` reads that as "not marked".
+     * The one space a session starts in, marked by the store. Absent when the
+     * store predates the marker, and `lib/spaces.ts` reads that as "not marked".
      */
     isDefault?: boolean;
     run?: { state: string; argv: string[]; exitCode: number | null } | null;
@@ -182,7 +182,7 @@ export interface ProjectDetailProps {
   project: DetailProject;
   sessions: DetailSession[];
   machineById: Map<string, { label: string }>;
-  machineByLensId: Map<string, { id: string; label: string }>;
+  machineByStoreId: Map<string, { id: string; label: string }>;
   onOpenSession: (session: DetailSession) => void;
   /** Which kind of session the header's control is starting. */
   onStartSession: (kind: SessionKind) => void;
@@ -199,10 +199,10 @@ export interface ProjectDetailProps {
   onArchive: (archived: boolean) => void;
   /** The PATCH is in flight — the button says so instead of taking a second tap. */
   archiving: boolean;
-  /** Why the last attempt failed, one line, from the lens itself. */
+  /** Why the last attempt failed, one line, from the store itself. */
   archiveError: string | null;
   /**
-   * Rename the project. Rejects with the lens's own words when it refuses
+   * Rename the project. Rejects with the store's own words when it refuses
    * (a taken name, a name that is not a name), and resolves once the new name
    * is truth — the panel closes on success and stays open on refusal, because
    * the text a person typed is the only copy of it.
@@ -269,7 +269,7 @@ export default function ProjectDetail({
   project,
   sessions: unsortedSessions,
   machineById,
-  machineByLensId,
+  machineByStoreId,
   onOpenSession,
   onStartSession,
   composing,
@@ -314,7 +314,7 @@ export default function ProjectDetail({
    *
    * `draft` starts as the project's own name and is reset whenever the page
    * moves to another project, so a half-typed rename cannot follow the reader
-   * to the next one. A refusal keeps the field open with the lens's words under
+   * to the next one. A refusal keeps the field open with the store's words under
    * it: reopening a form with the text thrown away is how a typo becomes a
    * second typo.
    */
@@ -404,7 +404,7 @@ export default function ProjectDetail({
     project.placement.ranked,
     project.workspaces,
     sessions.map((session) => session.machine_id),
-    (lensId) => machineByLensId.get(lensId)?.id,
+    (storeId) => machineByStoreId.get(storeId)?.id,
   );
   // Which sessions a card started. Read only while the list is on screen: the
   // board and workspaces tabs do not show a type, and a read nobody looks at is
@@ -441,7 +441,7 @@ export default function ProjectDetail({
         ? livenessByKey(
             fleet.data.machines.map((machine) => ({
               id: machine.id,
-              lensId: machine.lens_id ?? null,
+              storeId: machine.store_id ?? null,
               coreName: machine.core_name ?? null,
               reachable: machine.reachable,
             })),
@@ -608,7 +608,7 @@ export default function ProjectDetail({
               // machine belongs on the badge carrying its name, and a machine
               // this gateway cannot see draws no dot (`MachineDot` answers
               // nothing for a null colour).
-              const machine = machineByLensId.get(machineId);
+              const machine = machineByStoreId.get(machineId);
               const label = machine?.label ?? machineId;
               return (
                 <span className={MACHINE_CHIP} key={machineId}>
@@ -760,7 +760,7 @@ export default function ProjectDetail({
         </div>
       </header>
 
-      {/* A refused archive says so where the button is, in the lens's own words:
+      {/* A refused archive says so where the button is, in the store's own words:
           a tab that silently failed is a reader who thinks it worked. */}
       {archiveError ? (
         <p className="mt-2 break-words text-xs text-destructive">
@@ -802,13 +802,13 @@ export default function ProjectDetail({
 
       <div className="mt-3">
         {tab === 'details' ? (
-          <ProjectDetails project={project} machineByLensId={machineByLensId} now={now} />
+          <ProjectDetails project={project} machineByStoreId={machineByStoreId} now={now} />
         ) : null}
 
         {tab === 'board' ? (
           <ProjectBoard
             project={project}
-            machineByLensId={machineByLensId}
+            machineByStoreId={machineByStoreId}
             onOpenSession={onOpenTaskSession}
           />
         ) : null}
@@ -816,7 +816,7 @@ export default function ProjectDetail({
         {tab === 'sessions' && composing ? (
           <NewSessionForm
             project={project}
-            machineByLensId={machineByLensId}
+            machineByStoreId={machineByStoreId}
             kind={composeKind}
             onCreated={onOpenTaskSession}
             onCancel={onCancelCompose}
@@ -994,7 +994,7 @@ export default function ProjectDetail({
         {tab === 'workspaces' ? (
           <ProjectSpaces
             project={project}
-            machineByLensId={machineByLensId}
+            machineByStoreId={machineByStoreId}
             loading={machinesLoading}
             onOpenSession={(sessionId) => onOpenTaskSession(sessionId)}
           />
@@ -1193,20 +1193,20 @@ function SessionModelLabel({ model }: { model: SessionModel | null }) {
  */
 function NewSessionForm({
   project,
-  machineByLensId,
+  machineByStoreId,
   kind,
   onCreated,
   onCancel,
 }: {
   project: DetailProject;
-  machineByLensId: Map<string, { id: string; label: string }>;
+  machineByStoreId: Map<string, { id: string; label: string }>;
   /** What this form is making, chosen by the header's menu before it opened. */
   kind: SessionKind;
   onCreated: (sessionId: string) => void;
   onCancel: () => void;
 }) {
   const terminal = kind === 'terminal';
-  const machines = [...machineByLensId.values()];
+  const machines = [...machineByStoreId.values()];
   // The space the project marks as its default — the same answer a card's start
   // and the shell buttons use — never "whichever row was created last".
   const primary = defaultSpace(project.workspaces);
@@ -1219,7 +1219,7 @@ function NewSessionForm({
   // app silently rewrote my name".
   const hint = nameHint(name);
   const [machineId, setMachineId] = useState(
-    (primary && machineByLensId.get(primary.machineId)?.id) ?? machines[0]?.id ?? 'local',
+    (primary && machineByStoreId.get(primary.machineId)?.id) ?? machines[0]?.id ?? 'local',
   );
   // A shell lands in the checkout when the project has one. Without one it lands
   // in home, the only folder we can honestly assume exists (the workspaces tab's
@@ -1371,7 +1371,7 @@ function NewSessionForm({
  * The project's spaces: the one a session starts in, then the rest.
  *
  * A space is a machine and the folder the project lives in on it. The rows are
- * the lens's — stage and prod read the same ones — and exactly one of them is
+ * the store's — stage and prod read the same ones — and exactly one of them is
  * marked the default, which is the answer both the compose form and a card's
  * start ask for. The rest are *related*: the iOS tree, an older clone, the
  * folder on the laptop. A note on each is optional, because "the iOS tree" is
@@ -1388,12 +1388,12 @@ function NewSessionForm({
  */
 function ProjectSpaces({
   project,
-  machineByLensId,
+  machineByStoreId,
   loading,
   onOpenSession,
 }: {
   project: DetailProject;
-  machineByLensId: Map<string, { id: string; label: string }>;
+  machineByStoreId: Map<string, { id: string; label: string }>;
   /** The registry read is still in flight, so a machine list is not known yet. */
   loading: boolean;
   onOpenSession: (sessionId: string) => void;
@@ -1403,14 +1403,14 @@ function ProjectSpaces({
   const related = relatedSpaces(project.workspaces);
   // The checkout of a repo-less project is the only copy of its work, so it is
   // the one space that is not a placement to tidy away — and the only one it
-  // gets. The lens refuses both; the page does not offer them. A repo-less
-  // project with no space yet is the exception the lens allows (a row missing is
+  // gets. The store refuses both; the page does not offer them. A repo-less
+  // project with no space yet is the exception the store allows (a row missing is
   // not a second copy), so the form stays.
   const anchorLocked = project.anchor === 'workspace' && project.workspaces.length > 0;
 
-  const machines = [...machineByLensId.entries()].map(([lensId, machine]) => ({ lensId, ...machine }));
+  const machines = [...machineByStoreId.entries()].map(([storeId, machine]) => ({ storeId, ...machine }));
   const suggestedMachine =
-    project.placement.ranked.find((lensId) => machineByLensId.has(lensId)) ?? machines[0]?.lensId ?? '';
+    project.placement.ranked.find((storeId) => machineByStoreId.has(storeId)) ?? machines[0]?.storeId ?? '';
   const slug =
     project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'project';
 
@@ -1423,15 +1423,15 @@ function ProjectSpaces({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The same palette the machines page, the projects index and this page's
-  // header wear, keyed by the lens id a space carries. No extra read: it is the
+  // header wear, keyed by the store id a space carries. No extra read: it is the
   // fleet payload the page already subscribes to.
   const colors = useMachineColors();
 
   const machineValue = machineId ?? suggestedMachine;
   const pathValue = path ?? `~/projects/${slug}`;
-  // The machine the field is about, both as the lens numbers it (`machineValue`)
+  // The machine the field is about, both as the store numbers it (`machineValue`)
   // and as this gateway does (`/api/dirs` asks by the gateway id).
-  const machineRow = machines.find((machine) => machine.lensId === machineValue);
+  const machineRow = machines.find((machine) => machine.storeId === machineValue);
   // What the form can offer before anybody types: the project's default folder,
   // and the checkout as it is spelled on the machines it already lives on. A
   // folder that is already a space is left out — see `spacePathSeeds`.
@@ -1439,13 +1439,13 @@ function ProjectSpaces({
     slug,
     spaces: project.workspaces,
     machineId: machineValue,
-    labelFor: (id) => machineByLensId.get(id)?.label ?? id,
+    labelFor: (id) => machineByStoreId.get(id)?.label ?? id,
   });
   const refresh = () => client.invalidateQueries({ queryKey: ['projects'] });
 
   const fail = (err: unknown) => setError(err instanceof Error ? err.message : String(err));
 
-  /** Every write on this tab: the lens answers or it refuses, and it says why. */
+  /** Every write on this tab: the store answers or it refuses, and it says why. */
   const write = async (key: string, url: string, init: RequestInit): Promise<boolean> => {
     setBusy(key);
     setError(null);
@@ -1483,7 +1483,7 @@ function ProjectSpaces({
   };
 
   const openShell = async (space: DetailProject['workspaces'][number]) => {
-    const machine = machineByLensId.get(space.machineId);
+    const machine = machineByStoreId.get(space.machineId);
     if (!machine) {
       setError('that machine is not in this gateway\'s registry — its space is still on file');
       return;
@@ -1547,7 +1547,7 @@ function ProjectSpaces({
       key={space.id}
       space={space}
       isDefault={isDefault}
-      machineLabel={machineByLensId.get(space.machineId)?.label ?? space.machineId}
+      machineLabel={machineByStoreId.get(space.machineId)?.label ?? space.machineId}
       machineColor={colors.colorFor(space.machineId)}
       // The anchor of a repo-less project is the only copy of the work.
       canRemove={!(anchorLocked && space.id === project.workspaces[0]?.id)}
@@ -1628,7 +1628,7 @@ function ProjectSpaces({
               className="min-h-9 min-w-0 rounded-md border border-border bg-background px-2 text-xs sm:w-44"
             >
               {machines.map((machine) => (
-                <option key={machine.lensId} value={machine.lensId}>
+                <option key={machine.storeId} value={machine.storeId}>
                   {machine.label}
                 </option>
               ))}
@@ -1704,9 +1704,9 @@ function ProjectSpaces({
           </p>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
-            {project.placement.ranked.map((lensId, position) => (
-              <span className={MACHINE_CHIP} key={lensId}>
-                {position + 1}· {machineByLensId.get(lensId)?.label ?? lensId}
+            {project.placement.ranked.map((storeId, position) => (
+              <span className={MACHINE_CHIP} key={storeId}>
+                {position + 1}· {machineByStoreId.get(storeId)?.label ?? storeId}
               </span>
             ))}
           </div>
@@ -1719,7 +1719,7 @@ function ProjectSpaces({
                 key={rejection.machineId}
               >
                 <span className={cn(MACHINE_CHIP, 'shrink-0')}>
-                  {machineByLensId.get(rejection.machineId)?.label ?? rejection.machineId}
+                  {machineByStoreId.get(rejection.machineId)?.label ?? rejection.machineId}
                 </span>
                 <span className="min-w-0 break-words text-[0.625rem] text-muted-foreground">{rejection.reason}</span>
               </li>
@@ -1854,7 +1854,7 @@ function SpaceRow({
  * Optional in the strong sense — a space without one is a space, and the row
  * says `add a note` rather than an empty field, because an always-visible empty
  * input reads as a requirement. Opened by the pencil text, saved on Enter,
- * abandoned on Escape, and closed only when the lens says it kept it: a refusal
+ * abandoned on Escape, and closed only when the store says it kept it: a refusal
  * must not throw away the sentence somebody typed.
  */
 function SpaceNote({
@@ -1959,23 +1959,23 @@ function SpaceNote({
  * Every write on this page is one of four: the record's PATCH (which is also the
  * rename and the promotion), a note's or link's POST/PATCH/DELETE, and an image
  * *entry* — a `group` row with its pictures under it, written as one POST for the
- * note and one raw upload per picture. The latter are rows in the lens — the same
+ * note and one raw upload per picture. The latter are rows in the store — the same
  * truth stage and prod read — so a screenshot added here is a screenshot on every
  * instance.
  */
 function ProjectDetails({
   project,
-  machineByLensId,
+  machineByStoreId,
   now,
 }: {
   project: DetailProject;
-  machineByLensId: Map<string, { id: string; label: string }>;
+  machineByStoreId: Map<string, { id: string; label: string }>;
   now: number;
 }) {
   return (
     <div className="flex max-w-2xl flex-col gap-3">
-      <ProjectFacts project={project} machineByLensId={machineByLensId} now={now} />
-      <ProjectSettings project={project} machineByLensId={machineByLensId} />
+      <ProjectFacts project={project} machineByStoreId={machineByStoreId} now={now} />
+      <ProjectSettings project={project} machineByStoreId={machineByStoreId} />
       <ProjectNotes project={project} now={now} />
       <ProjectLinks project={project} />
       <ProjectImages project={project} now={now} />
@@ -1989,7 +1989,7 @@ function ProjectDetails({
  * The body is read as text before it is parsed: a Cloudflare-fronted gateway
  * answers a request whose origin is down with an HTML page, and `res.json()` on
  * that throws `Unexpected token '<'` — which tells nobody anything. The status
- * and the lens's own `detail` are what a person can act on.
+ * and the store's own `detail` are what a person can act on.
  */
 async function detailsWrite(path: string, init: RequestInit): Promise<Record<string, unknown> | null> {
   const res = await fetch(path, init);
@@ -2057,17 +2057,17 @@ function When({ at, now }: { at: number | null | undefined; now: number }) {
 /**
  * The record itself: the facts a person checks rather than edits.
  *
- * Everything here already exists in the lens — nothing on this card is a field
+ * Everything here already exists in the store — nothing on this card is a field
  * to fill in. It is the answer to "what is this project, actually": which anchor
  * it has, where the repo is, which machines it belongs to, when it last moved.
  */
 function ProjectFacts({
   project,
-  machineByLensId,
+  machineByStoreId,
   now,
 }: {
   project: DetailProject;
-  machineByLensId: Map<string, { id: string; label: string }>;
+  machineByStoreId: Map<string, { id: string; label: string }>;
   now: number;
 }) {
   // Where the project *is* — a space on a machine — plus the default machine the
@@ -2077,7 +2077,7 @@ function ProjectFacts({
   const defaultMachines = project.policy?.prefer ?? [];
   const on = machinesOnRecord(project.placement.ranked, defaultMachines, project.workspaces);
   const placed = new Set(project.workspaces.map((workspace) => workspace.machineId));
-  const preferred = new Set(defaultMachines.filter((lensId) => on.includes(lensId)));
+  const preferred = new Set(defaultMachines.filter((storeId) => on.includes(storeId)));
 
   return (
     <DetailsCard title="project">
@@ -2119,19 +2119,19 @@ function ProjectFacts({
           </span>
         ) : (
           <span className="flex min-w-0 flex-wrap gap-1">
-            {on.map((lensId) => {
-              const here = placed.has(lensId);
+            {on.map((storeId) => {
+              const here = placed.has(storeId);
               // A chip is a claim, and there are two here: "a checkout is on this
               // machine" and "this is where a session starts by default". Named
               // on the chip, so a default with no space yet does not read as one.
-              const label = machineByLensId.get(lensId)?.label ?? lensId;
+              const label = machineByStoreId.get(storeId)?.label ?? storeId;
               const role = here
-                ? preferred.has(lensId)
+                ? preferred.has(storeId)
                   ? 'space here · default machine'
                   : 'space here'
                 : 'default machine — no space here yet';
               return (
-                <span className={MACHINE_CHIP} key={lensId} title={role}>
+                <span className={MACHINE_CHIP} key={storeId} title={role}>
                   {label}
                   {here ? null : <span className="text-muted-foreground/70"> · default</span>}
                 </span>
@@ -2179,10 +2179,10 @@ function ProjectFacts({
  */
 function ProjectSettings({
   project,
-  machineByLensId,
+  machineByStoreId,
 }: {
   project: DetailProject;
-  machineByLensId: Map<string, { id: string; label: string }>;
+  machineByStoreId: Map<string, { id: string; label: string }>;
 }) {
   const client = useQueryClient();
   // The header's pencil is the shortcut to this same write; this is where the
@@ -2272,8 +2272,8 @@ function ProjectSettings({
           default machine (placement prefers it; empty means any eligible machine)
           <select value={machine} onChange={(event) => setMachine(event.target.value)} className={field}>
             <option value="">any eligible machine</option>
-            {[...machineByLensId.entries()].map(([lensId, row]) => (
-              <option key={lensId} value={lensId}>
+            {[...machineByStoreId.entries()].map(([storeId, row]) => (
+              <option key={storeId} value={storeId}>
                 {row.label}
               </option>
             ))}
@@ -2316,7 +2316,7 @@ function metaRowUrl(projectId: string, rowId: string): string {
 }
 
 /**
- * One type's rows, oldest first — the order the lens stores them in.
+ * One type's rows, oldest first — the order the store stores them in.
  *
  * One table, a `type` on each row: a note, a link and a screenshot differ in what
  * they *are*, not in how they are kept, so the cards below are three views of one
@@ -2329,7 +2329,7 @@ function metaOf(project: DetailProject, type: MetaRow['type']): MetaRow[] {
 /**
  * The project's notes: a list of them, not one paragraph.
  *
- * A note is a row in the lens (`project_meta`, type `note`) like a link or a
+ * A note is a row in the store (`project_meta`, type `note`) like a link or a
  * screenshot is, so a project can have a paragraph saying what it is for, a line
  * about the gotcha found last week, and the log entry an agent left behind — each
  * added, edited and removed on its own. Newest first, because the newest is the
@@ -2600,15 +2600,15 @@ function ProjectNotes({ project, now }: { project: DetailProject; now: number })
 /**
  * The project's links: a labelled URL each, added where the list is.
  *
- * A row in the lens (`project_meta`, type `link`) like a note is, because a link
+ * A row in the store (`project_meta`, type `link`) like a note is, because a link
  * is often one of several and one text column holding them would be a parser
- * with a UI. The bare-host case is handled by the lens: `github.com/owner/repo`
+ * with a UI. The bare-host case is handled by the store: `github.com/owner/repo`
  * becomes an https URL, and a scheme a browser would run is refused there rather
  * than here.
  *
  * A row is editable in place, the same shape as a note: a wrong dashboard is
  * corrected rather than removed and retyped, and the link a person wants to fix
- * is usually the one they can see. `PATCH {label, body}` is the lens's own write
+ * is usually the one they can see. `PATCH {label, body}` is the store's own write
  * (`patchMeta`), so the address is normalised there exactly as it is on create —
  * and a label cleared back to empty falls back to the address, which is what a
  * link with no name is shown by.
@@ -2640,7 +2640,7 @@ function ProjectLinks({ project }: { project: DetailProject }) {
       await detailsWrite(metaRowUrl(project.id, link.id), {
         method: 'PATCH',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        // No label is the lens's own fallback to the address, not an empty row.
+        // No label is the store's own fallback to the address, not an empty row.
         body: JSON.stringify({ label: editLabel.trim() || null, body: href }),
       });
       setEditing(null);
@@ -2867,7 +2867,7 @@ function ProjectLinks({ project }: { project: DetailProject }) {
  *
  * A screenshot rarely travels alone — a before and an after, one screen at three
  * widths, the error and the log that explains it — so the card is not a grid of
- * loose pictures. Each entry is a `group` row in the lens (schema v12) carrying
+ * loose pictures. Each entry is a `group` row in the store (schema v12) carrying
  * an optional title and a description, and every picture under it names that row
  * in `groupId`. `imageEntries` (`lib/imageEntries.ts`) is the read side of that
  * rule: the entries, newest first, with a lone picture drawn as the entry it is.
@@ -2880,7 +2880,7 @@ function ProjectLinks({ project }: { project: DetailProject }) {
  * whole batch is through: a retry re-sends what was chosen rather than asking a
  * person to find the same three files again.
  *
- * The bytes are in the lens, so a picture added on stage is a picture prod
+ * The bytes are in the store, so a picture added on stage is a picture prod
  * shows. Each thumbnail is one `<img>` at the row's own `/meta/<id>/data` URL — a
  * day-cached, immutable read — so a re-poll of the project costs no bytes.
  *
@@ -2928,7 +2928,7 @@ function ProjectImages({ project, now }: { project: DetailProject; now: number }
       `${metaUrl(project.id)}?name=${encodeURIComponent(file.name)}${groupId ? `&group=${encodeURIComponent(groupId)}` : ''}`,
       {
         method: 'POST',
-        // The file's own type, not a form wrapper: the lens checks it against a
+        // The file's own type, not a form wrapper: the store checks it against a
         // closed set and stores the bytes as they are.
         headers: { 'content-type': file.type || 'application/octet-stream', accept: 'application/json' },
         body: file,
@@ -3026,7 +3026,7 @@ function ProjectImages({ project, now }: { project: DetailProject; now: number }
     }
   };
 
-  /** One row: a lone picture, or an entry — whose pictures the lens takes with it. */
+  /** One row: a lone picture, or an entry — whose pictures the store takes with it. */
   const remove = async (id: string) => {
     setRemoving(id);
     setError(null);
