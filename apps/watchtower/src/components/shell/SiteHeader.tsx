@@ -36,6 +36,11 @@ export interface SiteHeaderProps {
    * `components/InstanceBadge.tsx` for why that is the whole point.
    */
   instance?: InstanceTag | null;
+  /**
+   * Which build, not which deployment: every instance of one release reports the
+   * same `version`, so the commit is the only thing that tells two builds apart.
+   */
+  build?: { commit: string; releasedAt: string } | null;
   /** Wide screens: whether the static nav column is showing. */
   railOpen: boolean;
   onToggleRail: () => void;
@@ -48,6 +53,7 @@ export function SiteHeader({
   streamState,
   streamLabel,
   instance,
+  build,
   railOpen,
   onToggleRail,
   onOpenNav,
@@ -137,6 +143,16 @@ export function SiteHeader({
           where the next tap might be a write. Nothing is drawn when the process
           named no instance. */}
       {instance ? <InstanceBadge instance={instance} /> : null}
+
+      {build ? (
+        <span
+          data-build={build.commit}
+          title={`build ${build.commit} · released ${build.releasedAt}`}
+          className="shrink-0 rounded-full border border-border bg-muted/40 px-2 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
+        >
+          {build.commit.slice(0, 7)}
+        </span>
+      ) : null}
 
       {/* The two app-wide facts. The label is dropped on a phone (the dot carries
           the state there and the title says the word), and it is the first thing

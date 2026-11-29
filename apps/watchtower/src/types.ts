@@ -102,7 +102,13 @@ export interface Health {
     /** The label of this host, as the fleet names it. */
     machine: string | null;
   };
-  db: { path: string; machines: number };
+  /**
+   * The build serving this instance, read from the release prefix's `.release-id`.
+   * `null` in a checkout — there is no release to name — which is why the shell
+   * draws nothing rather than an empty chip.
+   */
+  build?: { commit: string; releasedAt: string } | null;
+  db: { path: string | null; machines: number };
   uptimeSec: number;
 }
 

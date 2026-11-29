@@ -25,6 +25,13 @@ OUT=${OUT:-/tmp/hc-watchtower-export.patch}
 say() { printf '  %s\n' "$*"; }
 die() { printf 'export: %s\n' "$*" >&2; exit 1; }
 
+# `bun` is not always on PATH — on the host this runs on it lives in ~/.bun/bin.
+# Resolve it once, and say which one, so "gates" cannot silently be the wrong bun.
+BUN=${BUN:-$(command -v bun 2>/dev/null || true)}
+[ -n "$BUN" ] || BUN=$HOME/.bun/bin/bun
+[ -x "$BUN" ] || die "bun not found — set BUN=/path/to/bun"
+say "bun       $BUN"
+
 git rev-parse --verify "$BRANCH" >/dev/null 2>&1 || die "no such branch: $BRANCH"
 git rev-parse --verify "$BASE" >/dev/null 2>&1 || die "no such base: $BASE (is the public repo a remote named 'upstream'?)"
 
@@ -45,11 +52,11 @@ git rev-list --count "$BASE..$BRANCH" | grep -qv '^0$' || die "nothing to export
 [ -z "$(git status --porcelain)" ] || die "the working tree has changes — commit or stash them first"
 
 step "gates (with this clone's scrub lists)"
-bun run typecheck
-bun run typecheck:tsc
-bun run test
-bun run check:hc
-bun run check:public || die "check:public failed — this branch is not safe to export"
+"$BUN" run typecheck
+"$BUN" run typecheck:tsc
+"$BUN" run test
+"$BUN" run check:hc
+"$BUN" run check:public || die "check:public failed — this branch is not safe to export"
 
 step "patch"
 git format-patch "$BASE..$BRANCH" --stdout >"$OUT"
