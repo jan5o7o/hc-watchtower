@@ -231,6 +231,42 @@ function hcStatus(): { ok: boolean; version?: string; socket?: string; status?: 
  */
 const CONTRACT_VERSION = 4;
 
+/** The store's port in standalone mode, for `/api/health`. Never the whole URL. */
+function storeBasePort(): number {
+  try {
+    const parsed = new URL(storeBase());
+    return parsed.port ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80;
+  } catch {
+    return 5281;
+  }
+}
+
+/**
+ * Which build this is: the commit and the release stamp, from `.release-id`.
+ *
+ * A release prefix keeps `.release-id` (`20261129T020335059666363Z-7520143`) beside
+ * `server/`, and `release.sh` writes it on every swap. A checkout has no such file,
+ * so this is `null` there — which is the honest answer, not a zero.
+ *
+ * It exists because `version` cannot tell builds apart: every instance of 0.1.1
+ * reports `0.1.1`, and the question "which instance am I looking at" is answered by
+ * the commit, not by the release number.
+ */
+const BUILD = (() => {
+  try {
+    const id = readFileSync(new URL('../.release-id', import.meta.url), 'utf8').trim();
+    const match = /^(\d{8}T\d+Z)-([0-9a-f]{7,40})$/.exec(id);
+    if (!match) return null;
+    const [, stamp, commit] = match;
+    return {
+      commit,
+      releasedAt: `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}T${stamp.slice(9, 11)}:${stamp.slice(11, 13)}:${stamp.slice(13, 15)}Z`,
+    };
+  } catch {
+    return null;
+  }
+})();
+
 /**
  * The version this build is, read from the package.json beside `server/`.
  *
@@ -2185,7 +2221,11 @@ const server = Bun.serve({
         instance: INSTANCE,
         hc,
         pi: { ok: pi.ok, path: pi.path, version: pi.version, error: pi.error, reason: pi.reason, machine: host },
-        db: { path: DB_PATH, machines: machineCount() },
+        // Where the board lives. `mode` is the fact; the port tells two standalone
+        // instances apart without naming a host.
+        store: { mode: STORE_MODE, port: STORE_MODE === 'standalone' ? storeBasePort() : null },
+        build: BUILD,
+        db: { path: isDirectLocalRequest(req, peer) ? DB_PATH : null, machines: machineCount() },
         uptimeSec: Math.round((Date.now() - STARTED_AT) / 1000),
       });
     }
