@@ -1,5 +1,5 @@
 #
-# demo/Dockerfile.host — the container the gateway and the lens run on.
+# demo/Dockerfile.host — the container the gateway runs on, with the store in it.
 #
 # Built from demo/.context, which `demo.sh` stages: the repo source under `app/`
 # (and nothing else — bun and herdr-core are installed here, so the demo needs

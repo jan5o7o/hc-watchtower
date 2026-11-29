@@ -10,6 +10,11 @@ were measured on that day and the recommendations were made then. Each blocker
 below now carries what happened to it, because a review that quietly goes stale is
 worse than no review — but the *live* list is the checklist, not this file.
 
+Two later changes are not reflected in the entries below: the lens became the store
+(`apps/watchtower-lens/` → `packages/store/`, `WATCHTOWER_LENS_*` →
+`WATCHTOWER_STORE_*`), and the board moved into the gateway's process by default.
+Both changed names and process shape, not the findings.
+
 | | blocker | outcome |
 |---|---|---|
 | B1 | `LICENSE` was proprietary | **closed** — Apache-2.0, `NOTICE`, `ATTRIBUTIONS.md`, OFL text |

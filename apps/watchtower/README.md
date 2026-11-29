@@ -280,8 +280,8 @@ machine is gone fails at `setup` rather than on the `group-hover:` rule.
 ## Deploy and ops
 
 The app keeps its flat release shape: the gateway has **zero runtime
-dependencies**, so a release is a tarball of `server dist package.json`, with no
-`node_modules` and no install step. `dist` is read per request, so a UI release
+dependencies**, so a release is a tarball of `server dist store package.json` plus a
+one-path `tsconfig.json`, with no `node_modules` and no install step. `dist` is read per request, so a UI release
 needs no restart; a `server/**` change does.
 
 | Piece | Where |
