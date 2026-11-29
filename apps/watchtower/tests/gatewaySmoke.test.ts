@@ -150,6 +150,7 @@ describe('the gateway, booted', () => {
   let store: Child | null = null;
   let base = '';
   let storeUrl = '';
+  let spawnedStorePort = 0;
   let seeded: string | null = null;
 
   beforeAll(async () => {
@@ -164,6 +165,7 @@ describe('the gateway, booted', () => {
     // The store first: `/api/projects` reads through it, and a gateway booted
     // against a dead store would answer 502 for a reason this test is not about.
     const storePort = freePort();
+    spawnedStorePort = storePort;
     storeUrl = `http://127.0.0.1:${storePort}`;
     store = await boot(
       'store',
@@ -241,10 +243,28 @@ describe('the gateway, booted', () => {
     expect(body.ok).toBe(true);
     expect(body.service).toBe('hc-watchtower');
 
+    // Which board, and which build. `version` cannot tell two instances of the same
+    // release apart, so these two fields are what an operator actually reads.
+    expect(body.store.mode).toBe('standalone');
+    expect(body.store.port).toBe(spawnedStorePort);
+    // A checkout has no `.release-id`, so there is no build to name.
+    expect(body.build).toBeNull();
+    // The cache path is a deployment detail: it rides only on a direct request.
+    expect(body.db.path).toBeString();
+
     // The guard the header promises: this string exists only in the stub, so a
     // green run here cannot be a run against the operator's real core.
     expect(body.hc.ok).toBe(true);
     expect(body.hc.version).toBe(STUB_VERSION);
+  });
+
+  test('a request that came through a proxy learns no paths', async () => {
+    const res = await fetch(`${base}/api/health`, {
+      headers: { 'x-forwarded-for': '203.0.113.9' },
+      signal: AbortSignal.timeout(5_000),
+    });
+    const body = (await res.json()) as { db: { path: string | null } };
+    expect(body.db.path).toBeNull();
   });
 
   test('/api/machines/live answers with a list, not an error, on an empty fleet', async () => {

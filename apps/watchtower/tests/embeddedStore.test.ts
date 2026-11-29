@@ -102,6 +102,12 @@ describe('the board inside the gateway', () => {
 
 
 
+  test('health says the board is embedded, with no port to name', async () => {
+    const res = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(5_000) });
+    const body = (await res.json()) as { store: { mode: string; port: number | null } };
+    expect(body.store).toEqual({ mode: 'embedded', port: null });
+  });
+
   test('nothing is listening on the store port', async () => {
     // The shape's whole claim. If 5281 answered, the gateway would be a client of
     // a second process and this test would be `gatewaySmoke` in disguise.

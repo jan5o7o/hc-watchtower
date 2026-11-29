@@ -61,7 +61,7 @@ regex matched **nothing** — a panel that renders empty rather than wrong.
 
 | what | where | what it says |
 |---|---|---|
-| the gateway itself | `GET /api/health` | `version` (the app's own `0.1.0`), `uptimeSec`, the cache path and machine count, `instance` when `WATCHTOWER_INSTANCE` was set |
+| the gateway itself | `GET /api/health` | `version`, `build` (`commit` and `releasedAt`, from the prefix's `.release-id`; `null` in a checkout), `store` (`mode` + `port` in standalone), `uptimeSec`, the machine count, the cache path **only on a direct request**, `instance` when `WATCHTOWER_INSTANCE` was set |
 | hc | `GET /api/health` → `hc` | `{ok, version, status}` from `hc server status --json`, where `status` is one line of pid and live/finished counts. **Reported, never compared** |
 | pi, this host | `GET /api/health` → `pi` | `{ok, path, version, error, reason, machine}`, with three reasons kept apart: `missing`, `broken` (the file is there and does not run — the `#!/usr/bin/env node` shim with no node on the login PATH), `unreachable` (could not ask, which is not the same fact) |
 | pi, every machine | `GET /api/pi/audit` | per machine: `piPath`, `version`, and the `pi-agents` extension, as `present` / `absent` / `missing` / `unreachable` |
