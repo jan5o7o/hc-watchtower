@@ -13,18 +13,19 @@ This file is about the shape and the reasons behind it. What to install is
                           ├── hc        one core owns every machine and terminal
                           ├── ssh       the gateway's own link, for reads
                           ├── sqlite    a cache of hc, plus this process's own rows
-                          └── HTTP ───► lens        Bun, 127.0.0.1:5281
+                          └── function ► store        packages/store, same process
                                         projects, spaces, cards, runs
 ```
 
-The gateway and the lens are both Bun processes with **no runtime npm
-dependencies**, and neither one imports the other. Everything between them is
-JSON over HTTP, so the lens can be restarted, replaced or moved without anyone
-touching the gateway's code.
+The store has **no runtime npm dependencies**, and the gateway imports it: by
+default there is one process, and the board is a function call away rather than a
+port. A host with several gateways (a stage instance beside prod) can still run one
+store as its own service, and then everything between them is JSON over HTTP — the
+gateway's transport is the only thing that changes, not the routes.
 
 ## What each process owns
 
-| | gateway (`apps/watchtower`) | lens (`apps/watchtower-lens`) |
+| | gateway (`apps/watchtower`) | store (`packages/store`) |
 |---|---|---|
 | serves | the SPA, `/api/*`, `/ws` and `/ws/terminal` | one JSON API on loopback |
 | auth | session cookie (HS256 JWT), HTTP Basic for scripts | none on loopback; a bearer token is mandatory off it |
@@ -34,7 +35,7 @@ touching the gateway's code.
 | writes the other's data | never writes project or card state, except where only it can see the fact (below) | serves data only: no route of it starts a process or calls hc |
 
 Those four are the only card writes the gateway originates, and each one is a
-fact the lens cannot observe:
+fact the store cannot observe:
 
 - **A start** records the card's `doing` lane with the `sessionId`, machine and
   cwd of the run it actually created.
@@ -43,10 +44,10 @@ fact the lens cannot observe:
 - **`GET /api/board`** moves a card from `doing` to `review` when its agent's
   last message ends `HANDOFF: review`. `done` is never reachable that way.
 - **`CARD:` proposals** an agent writes in its last message become cards in
-  `backlog`, created by the gateway through the lens — see
+  `backlog`, created by the gateway through the store — see
   [`agent-proposals.md`](./agent-proposals.md).
 
-## Why the lens exists
+## Why the store exists
 
 The gateway started as a browser of a fleet: machines, terminals, attach. A
 project's board is a different kind of fact. It outlives the terminal that worked
@@ -55,19 +56,19 @@ host have to agree about it — which is what makes an evaluation instance write
 real cards rather than pretend ones.
 
 So the board lives in one writer with its own clock (`startServer` in
-`apps/watchtower-lens/src/main.ts`) and its own file. That clock is the archive
-sweep: a card in `done` for a day leaves the board, decided by the lens every 60 s
+`packages/store/src/main.ts`) and its own file. That clock is the archive
+sweep: a card in `done` for a day leaves the board, decided by the store every 60 s
 and not by whoever happens to have the page open. The `updated_at` cutoff means a
 restored card gets its full day again, and a sweep the service missed is not a
 card it lost — the cutoff is a timestamp, not a tick count.
 
-The lens also refuses to bind a non-loopback address without
-`WATCHTOWER_LENS_TOKEN`, because the thing behind that port is every project and
+The store also refuses to bind a non-loopback address without
+`WATCHTOWER_STORE_TOKEN`, because the thing behind that port is every project and
 every card's `sessionId`, which is a lever on a live agent.
 
 ## Truth and cache
 
-| | the gateway's sqlite | the lens's sqlite |
+| | the gateway's sqlite | the store's sqlite |
 |---|---|---|
 | what it holds | `machine`, `session`, `queue`, `proposal`, `custodian_log`, `worktree`, `prompt`, `session_revoked` | projects, spaces, cards, runs, task events, meta rows, the machines a board may place work on |
 | who is authoritative | **hc** for existence, this file for meaning | the file itself |
@@ -78,22 +79,22 @@ The distinction is the useful one, and it is not "one is disposable". hc owns
 whether a machine or terminal exists; no row in the cache is ever treated as
 proof that it does, and every read reconciles against a snapshot. What the cache
 *does* own is the meaning this process attaches to those things — which is why
-deleting it is a recovery step and not a backup strategy, and why the lens's file
+deleting it is a recovery step and not a backup strategy, and why the store's file
 is the one to copy.
 
 This mattered once for real: a stray script imported the cache
 module against a live data directory, ran its migrations, and the deployed build
 answered 500 until the dropped tables and columns were restored. Tests point
-`WATCHTOWER_DATA` and `WATCHTOWER_LENS_DB` at scratch paths for that reason
+`WATCHTOWER_DATA` and `WATCHTOWER_STORE_DB` at scratch paths for that reason
 (`apps/watchtower/tests/preload.ts`).
 
 ## The one read that joins them
 
 `GET /api/board?project=<id>` is not a forward. It is the single place where the
-two processes and hc are all read for one answer:
+the store and hc are both read for one answer:
 
 ```
-cards        the lens        GET /tasks?project=…
+cards        the store        GET /tasks?project=…
 session row  this cache      sessionId → state, kind, created_at
 the terminal hc              one `hc ls --all`, joined by (machine_id, pane_id)
                 ↓
@@ -122,7 +123,7 @@ The number appears in three places, and the third is the awkward one:
 | where | why |
 |---|---|
 | `packages/contract/src/contract.ts` | the monorepo copy, and where the shapes are edited |
-| `apps/watchtower-lens/contract.ts` | the lens's vendored copy — the lens ships without the workspace |
+| `packages/store/contract.ts` | the store's vendored copy — the store ships without the workspace |
 | `CONTRACT_VERSION` in `apps/watchtower/server/main.ts` | a release is a flat tarball of `server/ dist/ package.json` with no `node_modules`, so the constant cannot be imported at runtime |
 
 The gateway imports the contract as `import type` only, which is erased at build
@@ -135,10 +136,10 @@ lines, and every differing line is a comment). A plain `diff` fails, so nothing
 in the gate enforces it — adding a field on one side and not the other is the
 drift this arrangement invites.
 
-**Checked at boot, once.** `checkLensContract` asks `GET /health` for the lens's
+**Checked at boot, once.** `checkStoreContract` asks `GET /health` for the store's
 `contract` and logs it, or warns loudly that card reads will answer
 `502 contract_mismatch` until the two agree. Boot is not blocked: the routes that
-do not read a card work without a lens, and refusing to start would turn a
+do not read a card work without a store, and refusing to start would turn a
 version skew into an outage.
 
 **Checked per request, by shape.** The version is compared once; every request
@@ -150,7 +151,7 @@ raises `ContractMismatch` and the route answers:
 { "error": "contract_mismatch", "expected": "card.title (string)", "got": "undefined" }
 ```
 
-with `502`. A lens it cannot reach at all is `502 lens_unreachable` with a
+with `502`. A store it cannot reach at all is `502 store_unreachable` with a
 `detail` clause; the two are kept apart because one is a version problem and the
 other is a socket.
 
@@ -181,11 +182,11 @@ A terminal session (`kind: 'terminal'`) has no model, no turn and no transcript:
 it is a shell on the machine, and its identity is the hc terminal and nothing
 else.
 
-## One core, one lens, several gateways
+## One core, one store, several gateways
 
 - **One hc core per user.** A terminal started from any gateway on the host is a
   real terminal in the same fleet, because it is the same core.
-- **One lens per host**, installed once by `deploy/lens/install.sh`, which is
+- **One store per host**, installed once by `deploy/store/install.sh`, which is
   idempotent and never starts a second one. A second writer would be a second
   source of truth, so the installer verifies `<host>:5281/health` after it lands
   and fails when the service does not answer.
@@ -203,5 +204,5 @@ else.
 | [`session-identity.md`](./session-identity.md) | the three identities, the discovery fallback, how to repair a wrong binding |
 | [`worktrees.md`](./worktrees.md) | a card's own checkout: cutting, removing, what it is not |
 | [`agent-proposals.md`](./agent-proposals.md) | the `CARD:` and `HANDOFF:` channels and why they are prompts, not tools |
-| [`../apps/watchtower-lens/docs/http-api.md`](../apps/watchtower-lens/docs/http-api.md) | every lens route and its refusals |
+| [`../packages/store/docs/http-api.md`](../packages/store/docs/http-api.md) | every store route and its refusals |
 | [`../apps/watchtower/README.md`](../apps/watchtower/README.md) | every gateway route, the data model, the invariants |

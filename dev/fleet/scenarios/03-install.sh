@@ -79,7 +79,7 @@ if ! wait_http "$url" 200 20; then
 fi
 fetch "$url"
 check_eq 'gateway answers /api/health' 200 "$HTTP_CODE"
-check_eq 'it is the gateway, not the lens' 'hc-watchtower' "$(json_get "$HTTP_BODY" 'd.get("service")')" 
+check_eq 'it is the gateway, not the store' 'hc-watchtower' "$(json_get "$HTTP_BODY" 'd.get("service")')" 
 [[ "${FIXTURE_KEEP:-0}" == "1" ]] && echo "      (kept: pid $gw_pid on :5290)"
 summary
 INNER

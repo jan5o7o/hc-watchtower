@@ -60,10 +60,10 @@ export interface LiveMachine {
   /** false when the core dials it but `machines.json` has no row for it. */
   registry: boolean;
   /**
-   * The machine's id in the lens, or null for a core-only machine. Projects speak
+   * The machine's id in the store, or null for a core-only machine. Projects speak
    * this id; a color dot joins the two vocabularies through it.
    */
-  lens_id: string | null;
+  store_id: string | null;
   /**
    * The core's own name for the machine (`--on` takes it, addresses are prefixed
    * with it), or null for the core's own host — `label` is a display string a

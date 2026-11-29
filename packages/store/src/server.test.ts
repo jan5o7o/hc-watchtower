@@ -54,7 +54,7 @@ function seedFleet(): Registry {
 
 describe("the token gate", () => {
   const authed = (api: (req: Request) => Promise<Response>, token?: string) =>
-    api(new Request("http://lens.test/health", { headers: token ? { authorization: `Bearer ${token}` } : {} }));
+    api(new Request("http://store.test/health", { headers: token ? { authorization: `Bearer ${token}` } : {} }));
 
   it("asks for nothing when no token is configured — the loopback model", async () => {
     const api = createApi(fresh());
@@ -71,7 +71,7 @@ describe("the token gate", () => {
   it("refuses the wrong token, and a bare secret with no Bearer prefix", async () => {
     const api = createApi(fresh(), { token: "s3cret" });
     expect((await authed(api, "wrong")).status).toBe(401);
-    const bare = await api(new Request("http://lens.test/health", { headers: { authorization: "s3cret" } }));
+    const bare = await api(new Request("http://store.test/health", { headers: { authorization: "s3cret" } }));
     expect(bare.status).toBe(401);
   });
 
@@ -84,7 +84,7 @@ describe("the token gate", () => {
   it("gates a write the same way — nothing is read from the body first", async () => {
     const api = createApi(fresh(), { token: "s3cret" });
     const response = await api(
-      new Request("http://lens.test/projects", {
+      new Request("http://store.test/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name: "should-not-exist" }),
@@ -112,7 +112,7 @@ describe("GET /health", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       ok: true,
-      service: "watchtower-lens",
+      service: "@watchtower/store",
       contract: CONTRACT_VERSION,
       projects: 1,
       runs: 0,
@@ -1235,7 +1235,7 @@ describe('a project\'s meta', () => {
 //
 // A space is a machine and the folder the project lives in on it. One of them is
 // the default — where a session starts — and the rest are related, each with an
-// optional note. The single-default rule is the lens's, not the page's: two
+// optional note. The single-default rule is the store's, not the page's: two
 // readers (the compose form and a card's start) ask the same question.
 
 describe('a project\'s spaces', () => {
@@ -1374,7 +1374,7 @@ describe('a project\'s spaces', () => {
     expect(inside.status).toBe(400);
     expect(((await inside.json()) as { error: string }).error).toBe('invalid_path');
 
-    // A machine the lens does not know is not a space.
+    // A machine the store does not know is not a space.
     const nowhere = await addSpace(api, projectId, { machineId: 'ghost', path: '~/projects/spacy' });
     expect(nowhere.status).toBe(400);
     expect(((await nowhere.json()) as { error: string }).error).toBe('unknown_machine');

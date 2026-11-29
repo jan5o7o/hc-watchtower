@@ -5,14 +5,14 @@
  * Every other test in this repo imports a piece or dials a service the way the
  * gateway dials it. None of them starts the thing an operator actually installs.
  * That gap is where a boot-time change hides: a crash before the listener binds,
- * a route that 500s on an empty cache, a lens base URL read once at boot instead
+ * a route that 500s on an empty cache, a store base URL read once at boot instead
  * of per request. This is the cheapest test that fails when the process cannot
  * come up.
  *
  * ── what is REAL ───────────────────────────────────────────────────────────
  *   · the gateway itself — `bun server/main.ts`, exactly what `install.sh`
  *     writes into the unit file — on 127.0.0.1, on a port the kernel picked.
- *   · a lens process — `bun src/main.ts` in `apps/watchtower-lens` — on its own
+ *   · a store process — `bun src/main.ts` in `packages/store` — on its own
  *     kernel-picked port with its own SQLite file. The gateway never reads that
  *     database: it asks over HTTP, which is what `/api/projects` is proxying.
  *   · the HTTP surface: nothing is imported from `server/main.ts`, because it
@@ -34,7 +34,7 @@
  *
  * What would make this test lie: a gateway that answers `[]` to any unknown
  * request would satisfy "three 200s" and prove nothing. So `/api/projects` is
- * checked against a project seeded straight into the lens — the array has to
+ * checked against a project seeded straight into the store — the array has to
  * contain it, which only a real pass-through can produce.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
@@ -43,7 +43,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const APP_DIR = join(import.meta.dir, '..');
-const LENS_DIR = join(APP_DIR, '..', 'watchtower-lens');
+const STORE_DIR = join(APP_DIR, '..', '..', 'packages', 'store');
 
 /** Repo convention: scratch space under `$HOME`, never `/tmp` (not writable on the phone). */
 const CACHE = process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache');
@@ -57,7 +57,7 @@ const STUB_VERSION = '0.0.0-smoke';
  * The obvious alternative — a literal like 42970 — either fails with
  * `EADDRINUSE` on a busy machine or, worse, is already someone's gateway and the
  * test passes by talking to it. The four ports this repo uses (5270 gateway,
- * 5271 vite, 5281 lens, 5350 site) are all excluded by construction: the kernel
+ * 5271 vite, 5281 store, 5350 site) are all excluded by construction: the kernel
  * hands out an ephemeral one and we stop listening before handing it over.
  */
 function freePort(): number {
@@ -147,9 +147,9 @@ exit 1
 describe('the gateway, booted', () => {
   let scratch = '';
   let gateway: Child | null = null;
-  let lens: Child | null = null;
+  let store: Child | null = null;
   let base = '';
-  let lensUrl = '';
+  let storeUrl = '';
   let seeded: string | null = null;
 
   beforeAll(async () => {
@@ -161,27 +161,27 @@ describe('the gateway, booted', () => {
     writeFileSync(stub, STUB_HC, { mode: 0o755 });
     chmodSync(stub, 0o755);
 
-    // The lens first: `/api/projects` reads through it, and a gateway booted
-    // against a dead lens would answer 502 for a reason this test is not about.
-    const lensPort = freePort();
-    lensUrl = `http://127.0.0.1:${lensPort}`;
-    lens = await boot(
-      'lens',
+    // The store first: `/api/projects` reads through it, and a gateway booted
+    // against a dead store would answer 502 for a reason this test is not about.
+    const storePort = freePort();
+    storeUrl = `http://127.0.0.1:${storePort}`;
+    store = await boot(
+      'store',
       ['bun', 'src/main.ts'],
-      LENS_DIR,
+      STORE_DIR,
       {
         ...process.env,
-        WATCHTOWER_LENS_HOST: '127.0.0.1',
-        WATCHTOWER_LENS_PORT: String(lensPort),
-        WATCHTOWER_LENS_DB: join(scratch, 'lens.sqlite'),
-        WATCHTOWER_LENS_TOKEN: '',
+        WATCHTOWER_STORE_HOST: '127.0.0.1',
+        WATCHTOWER_STORE_PORT: String(storePort),
+        WATCHTOWER_STORE_DB: join(scratch, 'store.sqlite'),
+        WATCHTOWER_STORE_TOKEN: '',
       },
-      lensUrl,
+      storeUrl,
     );
 
-    // One project, written the way the lens's own API is written. `/api/projects`
+    // One project, written the way the store's own API is written. `/api/projects`
     // has to forward it; a route that invented its own answer would not.
-    const created = await fetch(`${lensUrl}/projects`, {
+    const created = await fetch(`${storeUrl}/projects`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ name: 'smoke', repo: 'example/smoke', notes: 'the boot test' }),
@@ -198,7 +198,7 @@ describe('the gateway, booted', () => {
     const env: Record<string, string | undefined> = { ...process.env };
     delete env.BASIC_AUTH_USER;
     delete env.BASIC_AUTH_PASS;
-    delete env.WATCHTOWER_LENS_TOKEN;
+    delete env.WATCHTOWER_STORE_TOKEN;
 
     gateway = await boot(
       'gateway',
@@ -209,7 +209,8 @@ describe('the gateway, booted', () => {
         HOST: '127.0.0.1',
         PORT: String(gwPort),
         WATCHTOWER_DATA: join(scratch, 'data'),
-        WATCHTOWER_LENS_URL: lensUrl,
+        WATCHTOWER_STORE: 'standalone',
+        WATCHTOWER_STORE_URL: storeUrl,
         HC_BIN: stub,
         // The board's minute tick is machinery this test does not need, and it
         // would keep the process busy after the assertions are done.
@@ -220,7 +221,7 @@ describe('the gateway, booted', () => {
   });
 
   afterAll(async () => {
-    for (const child of [gateway, lens]) {
+    for (const child of [gateway, store]) {
       if (!child) continue;
       if (child.proc.exitCode === null) child.proc.kill('SIGKILL');
       await child.proc.exited.catch(() => -1);
@@ -254,13 +255,13 @@ describe('the gateway, booted', () => {
     expect(Array.isArray(body.machines)).toBe(true);
   });
 
-  test('/api/projects forwards the lens it was pointed at', async () => {
+  test('/api/projects forwards the store it was pointed at', async () => {
     const res = await fetch(`${base}/api/projects`, { signal: AbortSignal.timeout(10_000) });
     expect(res.status).toBe(200);
 
     const body = (await res.json()) as { id: string }[];
     expect(Array.isArray(body)).toBe(true);
-    // The project written straight into the lens in `beforeAll`. An empty array
+    // The project written straight into the store in `beforeAll`. An empty array
     // here would mean the gateway answered for itself.
     expect(body.map((project) => project.id)).toContain(seeded as string);
   });

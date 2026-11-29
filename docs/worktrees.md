@@ -19,7 +19,7 @@ address, what was measured, and what is deliberately **not** built.
 | brief | `task.brief` gained `{{cwd}}` (required) and `{{preview}}` (optional) |
 | root | `WORKTREES_ROOT`, default `~/worktrees` (`~` expanded **on the target machine**) |
 
-Established 2026-11-14, contract 4 unchanged (nothing new is in the lens).
+Established 2026-11-14, contract 4 unchanged (nothing new is in the store).
 
 ## The row
 
@@ -100,7 +100,7 @@ files` (36 px, destructive tone) inside the row, under a sentence naming the fil
 
 **The app does not host the preview.** A dev server or a built instance does — the
 hand-made one (a second instance from a git worktree, on its own port, sharing
-the host's lens) is the worked
+the host's store) is the worked
 example (`https://watchtower-eval.example.com:8444`, a second instance on the same host).
 What the app owns is the **address**:
 
@@ -192,7 +192,7 @@ list`), and only then the row (remove it — the row is a record, git is the tru
 - **Rows are per gateway** (like `prompt`). A worktree cut on stage does not appear
   in prod's panel, though the directory and branch are shared and a card can start
   in it from either. The panel still lists what git has, so it is visible — as
-  read-only, "not created here". A shared table would be a lens change.
+  read-only, "not created here". A shared table would be a store change.
 - **No automatic cleanup.** A worktree lives until someone removes it; the archive
   sweep does not touch worktrees. Removal is a person's act (§ "Removing one").
 - **`pgrep -af "[s]sh.*-R"` must stay empty** for anything here: a worktree is a

@@ -12,7 +12,7 @@
 // operator (or a move task) made by hand.
 //
 //   bun run scripts/seed.ts                      # ./data/watchtower.sqlite
-//   WATCHTOWER_LENS_DB=/x/y.sqlite bun run scripts/seed.ts
+//   WATCHTOWER_STORE_DB=/x/y.sqlite bun run scripts/seed.ts
 //   bun run scripts/seed.ts --db /tmp/t.sqlite
 //
 // Nothing here connects to a machine. Seeding is a database write, not a probe.
@@ -100,7 +100,7 @@ const PROJECTS: SeedProject[] = [
     defaultBranch: "main",
     policy: { prefer: ["vps"], require: [], forbid: [] },
     needs: [],
-    notes: "gateway + fleet UI; reads the lens over WatchtowerReadApi",
+    notes: "gateway + fleet UI; reads the store over WatchtowerReadApi",
   },
   {
     name: "tanstack-openrouter-chat",
@@ -122,7 +122,7 @@ interface Args {
 }
 
 function parseArgs(argv: string[]): Args {
-  let db = process.env.WATCHTOWER_LENS_DB ?? "./data/watchtower.sqlite";
+  let db = process.env.WATCHTOWER_STORE_DB ?? "./data/watchtower.sqlite";
   let help = false;
 
   for (let i = 0; i < argv.length; i++) {
@@ -146,15 +146,15 @@ function parseArgs(argv: string[]): Args {
 
 function fail(message: string): never {
   console.error(`seed: ${message}`);
-  console.error("usage: bun run scripts/seed.ts [--db <path>]   (or WATCHTOWER_LENS_DB)");
+  console.error("usage: bun run scripts/seed.ts [--db <path>]   (or WATCHTOWER_STORE_DB)");
   process.exit(2);
 }
 
-const USAGE = `watchtower-lens seed — idempotent fleet + project rows
+const USAGE = `@watchtower/store seed — idempotent fleet + project rows
 
 usage: bun run scripts/seed.ts [--db <path>]
 
-  --db <path>        SQLite file to seed (default: $WATCHTOWER_LENS_DB, else
+  --db <path>        SQLite file to seed (default: $WATCHTOWER_STORE_DB, else
                      ./data/watchtower.sqlite)
   -h, --help         this text
 
@@ -178,7 +178,7 @@ async function main(): Promise<void> {
   const path = resolve(args.db);
   mkdirSync(dirname(path), { recursive: true });
 
-  console.log(`watchtower-lens seed — ${path}`);
+  console.log(`@watchtower/store seed — ${path}`);
   const registry = new Registry({ path });
 
   try {

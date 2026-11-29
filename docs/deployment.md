@@ -36,7 +36,7 @@ credential like an ssh key, because functionally it is one.
 ./doctor.sh                # bun run doctor — nine checks, at any time
 ```
 
-`install.sh` is boring on purpose. It builds from the lockfile, puts the lens on
+`install.sh` is boring on purpose. It builds from the lockfile, puts the store on
 first (once per host — it refuses to add a second one), writes `machines.json`
 from the example if there is none, writes an env file with a generated password
 (printed once, mode 600) if there is none, installs the unit when systemd is
@@ -48,7 +48,7 @@ Then the doctor, which is the half that keeps being useful after the install:
 
 Eight checks in the order that names the fault: tools and versions, `hc` and its
 own machine list, **the gateway's separate ssh link per machine**, `python3`, `pi`
-in the login shell, the bind and the data dir, the lens, and the port.
+in the login shell, the bind and the data dir, the store, and the port.
 
 Its two most valuable answers are ones nothing else gives you:
 
@@ -71,16 +71,16 @@ Two processes, and they are not one:
 ```
    browser ──HTTPS──► gateway  (Bun, :5270)          ──► hc      (core: machines, terminals)
                         │                             └─► ssh     (its own link, for reads)
-                        └──HTTP──►  lens  (:5281)     (projects, cards, runs; its own SQLite)
+                        └── store    packages/store       (projects, cards, runs; its own SQLite)
 ```
 
-| | gateway | lens |
+| | gateway | store |
 |---|---|---|
 | what it is | API + SPA + websocket + session lifecycle | the board: projects, spaces, cards, runs |
 | runtime | Bun, **no npm runtime deps** | Bun, `bun:sqlite` |
-| default bind | `127.0.0.1:5270` | `127.0.0.1:5281` |
+| default bind | `127.0.0.1:5270` | none; `127.0.0.1:5281` only as a service |
 | state | `$WATCHTOWER_DATA/watchtower.sqlite` (a **cache**) | its own sqlite (**the truth** — back this up) |
-| per host | one or more (stage, prod, evaluation) | **exactly one**, shared by all of them |
+| per host | one or more (stage, prod, evaluation) | embedded in each; **one service** shared by all, if you run it apart |
 | auth | session cookie / Basic | **none** — it trusts the loopback |
 
 The one-page shopping list is [`prerequisites.md`](./prerequisites.md); what
@@ -112,7 +112,7 @@ follows is the same list with the *consequences* attached.
 | port | who | exposure |
 |---|---|---|
 | 5270 | gateway | the only port a browser needs |
-| 5281 | lens | **loopback only, always** |
+| 5281 | store, only with `WATCHTOWER_STORE=standalone` | **loopback only, always** |
 | 22 | each machine | from the gateway host only |
 | 8443/443 | behind a proxy, if you use one | per topology |
 
@@ -120,7 +120,7 @@ follows is the same list with the *consequences* attached.
 
 ## 2. A machine has up to three links, and they are independent
 
-(A machine also has up to **four names** — registry id, lens id, core name, ssh
+(A machine also has up to **four names** — registry id, store id, core name, ssh
 target. [`glossary.md`](./glossary.md) has the table; they are allowed to be
 different strings, which is why sessions and projects can name one host two ways.)
 
@@ -194,7 +194,7 @@ data, or a laptop that is not on the tailnet — and it is also the shape where 
 mistake exposes remote code execution to the internet, so read the four lines at
 the end of this section even if you skip the rest.
 
-**Two ways to wire it.** Both keep the gateway on loopback and the **lens** on
+**Two ways to wire it.** Both keep the gateway on loopback and the **store** on
 `:5281` where it belongs.
 
 | | what it needs from you | what it looks like |
@@ -212,7 +212,7 @@ tunnel: <uuid>
 credentials-file: /etc/cloudflared/<uuid>.json
 ingress:
   - hostname: <host>
-    service: http://localhost:5270     # the gateway, not the lens, and not 0.0.0.0
+    service: http://localhost:5270     # the gateway, not the store, and not 0.0.0.0
   - service: http_status:404           # anything else is a 404, not a route
 ```
 
@@ -355,7 +355,7 @@ from*, never *who*. The credential still does that.
 
 Legitimate (stage + prod, or an evaluation build from a git worktree). Rules:
 
-- **One lens.** Any number of gateways, one `:5281`. A second lens is a second
+- **One board.** Any number of gateways, one `store.sqlite` or one store service. A second service is a second
   writer for the same cards.
 - **One `hc` core per user.** Sessions started from either are real terminals in
   the same fleet.
@@ -389,10 +389,10 @@ WATCHTOWER_ALLOW_INSECURE_BIND=1   # a container publishing 0.0.0.0 on a private
                                    # network; it is printed at boot, loudly
 ```
 
-The lens follows the same rule from the other side: on loopback it asks for
-nothing, and a non-loopback bind requires `WATCHTOWER_LENS_TOKEN` on both
+The store follows the same rule from the other side: on loopback it asks for
+nothing, and a non-loopback bind requires `WATCHTOWER_STORE_TOKEN` on both
 processes, compared in constant time. Set it and a split-host topology is safe;
-leave it out and the lens refuses to start.
+leave it out and the store refuses to start.
 
 **What the credential grants**, stated plainly: start an agent in any checkout on
 any machine in the fleet, read any file inside those checkouts, type into any
@@ -485,15 +485,16 @@ Caddy: `reverse_proxy 127.0.0.1:5270` plus `flush_interval -1` for the stream.
 
 ---
 
-## 7. The lens
+## 7. The store
 
-- **One per host**, installed once, shared by every gateway. Its own unit, its
-  own data directory, `127.0.0.1:5281`.
+- **One per host** when it runs apart: installed once, shared by every gateway, its
+  own unit, its own data directory, `127.0.0.1:5281`. Embedded (the default), it is
+  `$WATCHTOWER_DATA/store.sqlite` and there is nothing to install.
 - **No user model.** It is trusted because of where it is, and the bind is
-  enforced: a non-loopback address needs `WATCHTOWER_LENS_TOKEN`, which the
+  enforced: a non-loopback address needs `WATCHTOWER_STORE_TOKEN`, which the
   gateway then sends as `Authorization: Bearer …` on every request.
 - **Back it up.** `projects`, `spaces`, `cards` and `runs` live only here. The
-  gateway's sqlite is a cache and can be deleted; the lens's cannot.
+  gateway's sqlite is a cache and can be deleted; the store's cannot.
 - **It migrates on open.** Migrations are forward-only — back up before upgrade.
 
 ---
@@ -503,7 +504,7 @@ Caddy: `reverse_proxy 127.0.0.1:5270` plus `flush_interval -1` for the stream.
 | | |
 |---|---|
 | memory | gateway ~80–150 MB; each attached terminal adds a websocket, not a process |
-| disk | the two SQLites; the gateway cache grows with terminals and is prunable, the lens grows with cards |
+| disk | the two SQLites; the gateway cache grows with terminals and is prunable, the store grows with cards |
 | terminals | one hc terminal per live session; `hc ls --all` lists finished ones |
 | logs | pi's JSONL per session on the machine that ran it — that is also where usage/cost is read from; deleting it deletes the record |
 | caps | 12 spaces per project, 200 custodian logs per project, 8 MB per dictation clip, 4 MB per image, 24 images / 50 links / 200 notes per project |
@@ -518,11 +519,11 @@ Caddy: `reverse_proxy 127.0.0.1:5270` plus `flush_interval -1` for the stream.
 4. A provider login per machine — the gateway cannot log in for you.
 5. `machines.json` names every machine explicitly. (An empty registry is a boot
    failure, by design.)
-6. A `lens_id` per machine, or projects cannot be placed on it.
-7. Lens up and `GET /api/health` reporting `contract 4`.
+6. A `store_id` per machine, or projects cannot be placed on it.
+7. Store up and `GET /api/health` reporting `contract 4`.
 8. `AUTH_SECRET` set (or generated) and `BASIC_AUTH_*` set before any non-loopback bind.
 9. TLS, if reachable from anything but loopback.
-10. Back up the **lens** database, and know where the gateway cache is.
+10. Back up the **store** database, and know where the gateway cache is.
 11. `sudo systemctl status <gateway>` after a reboot — the unit, not a shell.
 
 ---
@@ -546,7 +547,7 @@ host's own overlay address.
 
 ```
 browser (tailnet device)  ──►  <host>:443  ──►  nginx  ──►  127.0.0.1:8076
-                                                    ├── lens   127.0.0.1:5281
+                                                    ├── store   in-process (store.sqlite)
                                                     └── hc core ──► machines
 ```
 
@@ -579,7 +580,8 @@ HOST=127.0.0.1          # nginx is the only listener
 PORT=8076
 WATCHTOWER_DATA=/home/<you>/.local/share/hc-watchtower
 WATCHTOWER_MACHINES=/home/<you>/.local/share/hc-watchtower/machines.json
-WATCHTOWER_LENS_URL=http://127.0.0.1:5281
+WATCHTOWER_STORE=standalone
+WATCHTOWER_STORE_URL=http://127.0.0.1:5281
 WATCHTOWER_INSTANCE=prod
 ```
 
@@ -663,7 +665,7 @@ curl -sI https://<host>/ | head -3                         # TLS and the vhost
 curl -s -o /dev/null -w '%{http_code}
 ' https://<host>/api/health   # 200 only from the tailnet
 curl -sI -X POST https://<host>/api/auth/login | grep -i set-cookie  # ...; Secure
-systemctl status hc-watchtower watchtower-lens             # survives a reboot
+systemctl status hc-watchtower @watchtower/store             # survives a reboot
 ./doctor.sh                                                # the whole checklist
 ```
 

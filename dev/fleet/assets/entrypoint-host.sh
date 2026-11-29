@@ -1,6 +1,6 @@
 #!/bin/bash
 # Entrypoint for the fixture's host container — the machine the gateway and the
-# lens run on. It does three things and then hands off to the command:
+# store run on. It does three things and then hands off to the command:
 #
 #   1. makes the throwaway data volume writable (`/data`, a docker volume);
 #   2. installs the ssh identity for machine-a / machine-b, with the mode ssh

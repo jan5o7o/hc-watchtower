@@ -1,6 +1,6 @@
 # Glossary
 
-This project has three vocabularies in one — `hc`'s, the lens's, and the UI's —
+This project has three vocabularies in one — `hc`'s, the store's, and the UI's —
 and some of the words mean different things in each. This page is the dictionary.
 Where a word is ambiguous, the entry says so and gives the one to use.
 
@@ -18,13 +18,13 @@ project ─┬─ space ──── machine + folder
 
 ---
 
-## The two processes
+## The two surfaces
 
 | word | what it is | not |
 |---|---|---|
-| **the watchtower** | the product: a gateway plus a lens, and the SPA the gateway serves | not a process. Nobody says "the watchtower is down" about one unit |
+| **the watchtower** | the product: a gateway plus a store, and the SPA the gateway serves | not a process. Nobody says "the watchtower is down" about one unit |
 | **the gateway** | one Bun process: the API, the SPA, the websocket, auth, and every session it starts. `server/`, port `5270` | not the thing that stores projects |
-| **the lens** | a second Bun process: projects, spaces, cards, runs, and the only copy of them. `apps/watchtower-lens/`, port `5281`, **loopback only** | not a cache. Its database is the truth — back it up |
+| **the store** | projects, spaces, cards, runs, and the only copy of them. `packages/store/`, loaded by the gateway in its own process; one SQLite file under `WATCHTOWER_DATA` (`store.sqlite`) unless `WATCHTOWER_STORE_DB` says otherwise | not a cache. Its database is the truth — back it up. Not a process, and not the board: the board is what you look at, the store is what holds it |
 | **the cache** | the gateway's own SQLite (`$WATCHTOWER_DATA/watchtower.sqlite`): sessions, queue, prompts, custodian logs | not the truth about anything `hc` owns. Deleting it loses queue rows and prompt edits, nothing else |
 | **the core** (`hc`, herdr-core) | the program that dials machines and owns terminals. One per user, several gateways may share it | not part of this repo. Know the old `herdr` multiplexer instead? See [`coming-from-herdr.md`](./coming-from-herdr.md) |
 | **instance** | one gateway *process*, when a host runs several — `WATCHTOWER_INSTANCE=stage`, and the header badge it draws | not a machine |
@@ -35,7 +35,7 @@ project ─┬─ space ──── machine + folder
 |---|---|
 | **fleet** | every machine the core dials. A fact about `hc`, not about the registry — a machine can be in the fleet and not in the registry |
 | **machine** | one host. In the registry it has **three names**, and they are not interchangeable — see below |
-| **the registry** | `machines.json`: this gateway's rows, read at boot. It is what makes a machine *addressable by this app* (label, ssh target, lens id). A discovered machine is in the fleet and not in the registry, which is the `register me` card |
+| **the registry** | `machines.json`: this gateway's rows, read at boot. It is what makes a machine *addressable by this app* (label, ssh target, store id). A discovered machine is in the fleet and not in the registry, which is the `register me` card |
 | **terminal** | a program the core keeps alive in a pty, addressed `t7` or `machine-a/t7`. `hc` owns it; it can outlive this app |
 | **session** | this app's row about a terminal: title, machine, kind, state, transcript path. One terminal, one session — but a terminal you started yourself has no session here |
 
@@ -44,7 +44,7 @@ project ─┬─ space ──── machine + folder
 | name | where | example | used by |
 |---|---|---|---|
 | **registry id** | `machines.json` → `id` | `machine-a` | `/api/machines`, sessions (`machineId`) |
-| **lens id** | `machines.json` → `lens_id` (column `watchtower_id`) | `machine-a` | projects, spaces, placement |
+| **store id** | `machines.json` → `store_id` (column `watchtower_id`) | `machine-a` | projects, spaces, placement |
 | **core name** | `machines.json` → `hc` (`hc_name`) | `machine-a-hc` | `hc --on …`, addresses |
 | **ssh target** | `machines.json` → `target` | `deploy@machine-a` | the gateway's own `ssh` |
 
@@ -57,7 +57,7 @@ about the same host under two different ids — which is why the app carries bot
 |---|---|
 | **project** | a body of work with a name, a repo (or an anchoring checkout), and a policy about where it may run. `/projects/$id` |
 | **space** | where a project lives: **a machine + a folder**. One is the default and is what a session starts in. DDL name: `workspace` |
-| **card** | one unit of work on a project's board. `Task` in the contract, `task` in the lens's HTTP and table, **card** in every sentence a person reads |
+| **card** | one unit of work on a project's board. `Task` in the contract, `task` in the store's HTTP and table, **card** in every sentence a person reads |
 | **lane** | a card's state: `backlog · ready · doing · review · done`. Not a place — the board draws them as columns |
 | **run** | a card that was started: the session it created, and what `hc` says about that terminal now. **Derived on every read, never stored** |
 | **queued** | a card that asked to start and is waiting for a free checkout. A **request** in this gateway's own table, never a card state — the card stays `ready` and is *drawn* in `doing` |
@@ -108,10 +108,10 @@ about the same host under two different ids — which is why the app carries bot
 | **card** | task | `task` is the wire and the table; a person moves a card |
 | **space** | workspace | `workspace` is the table; the UI has always said space |
 | **run** | session, when you mean a card's | a run is derived from a card + session + terminal; a session is the row |
-| **the lens** | the board, when you mean the process | the board is the tab in the UI that reads it |
+| **the store** | the board, when you mean the process | the board is the tab in the UI that reads it |
 | **registry** | fleet | the fleet is what the core dials; the registry is what this app can name |
 | **instance** | machine | an instance is a gateway process; a machine is a host |
-| **cache** | database, for the gateway's | the gateway's file is disposable; the lens's is not |
+| **cache** | database, for the gateway's | the gateway's file is disposable; the store's is not |
 | **terminate** | close, when you mean kill | close writes a state; terminate ends a process |
 
 ## Where each word is defined in code
@@ -122,5 +122,5 @@ about the same host under two different ids — which is why the app carries bot
 | session states, kinds, `resolvedPi` | `apps/watchtower/server/sessions/lifecycle.ts` |
 | run states, `Handoff`, `deriveRun` | `apps/watchtower/server/board.ts` |
 | terminal shapes, `statusOf` / `statusReport` | `apps/watchtower/server/fleet/hc.ts` |
-| lanes, caps, spaces | `apps/watchtower-lens/src/registry.ts` |
+| lanes, caps, spaces | `packages/store/src/registry.ts` |
 | prompts and sentinels | `apps/watchtower/server/prompts.ts` |

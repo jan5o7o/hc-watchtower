@@ -8,7 +8,7 @@ read before you point a domain at it.
 1. **The machines.** A session is a process on a real host, with the service
    user's permissions. Compromise here is compromise of every checkout, key and
    credential that user can reach.
-2. **The board.** The lens holds projects, spaces, cards and the `sessionId` each
+2. **The board.** The store holds projects, spaces, cards and the `sessionId` each
    card points at. Writing to it means directing a run.
 3. **The transcripts.** Session JSONL on each machine: every message, every tool
    call, whatever the agent read.
@@ -37,7 +37,7 @@ user that started the session, on the machine you chose. If that user can read
 | cross-site writes | `Sec-Fetch-Site`/`Origin` must be this host; login accepts JSON only | `crossSiteWrite` |
 | credential guessing | 8 failures / 10 min per forwarded client, then 429 | `LoginLimiter` |
 | binding a reachable interface | **refused** without credentials, unless `WATCHTOWER_ALLOW_INSECURE_BIND=1` (logged loudly) | `bindIsAllowed` |
-| gateway → lens | loopback by default; a non-loopback bind requires `WATCHTOWER_LENS_TOKEN` on **both** sides, constant-time compared | `server/lens.ts`, `lens/src/main.ts` |
+| gateway → store | loopback by default; a non-loopback bind requires `WATCHTOWER_STORE_TOKEN` on **both** sides, constant-time compared | `server/store.ts`, `store/src/main.ts` |
 | the file API | the workspace root is the boundary; both the request and the root are `realpath`ed, so a symlink cannot walk out; no path ever reaches a shell | `server/files.ts` |
 | the app → machines | one key, `BatchMode=yes`, `IdentitiesOnly`, `authorized_keys` restrictions | your `~/.ssh` (not the repo) |
 | installs | exactly one allowlisted source (`npm:pi-agents`); output shown verbatim | `POST /api/machines/:id/pi/install` |
@@ -50,7 +50,7 @@ user that started the session, on the machine you chose. If that user can read
   that needs a secrets manager to start is a service nobody runs.
 - **A hostile `hc` or `pi`.** They are prerequisites, running as the same user,
   with the same reach.
-- **Side channels.** Constant-time comparison on the lens token is the one place
+- **Side channels.** Constant-time comparison on the store token is the one place
   it is done; nothing else claims to be.
 - **Denial of service.** Rate limits exist for login and dictation only.
 - **Supply chain of the build.** `bun install` is your supply chain; the server
@@ -65,5 +65,5 @@ user that started the session, on the machine you chose. If that user can read
   refused; a copied cookie does not outlive the click.
 - **Rotating the credential ends every session**, because the token carries a tag
   of the password it was minted under.
-- **The lens is trusted because of where it is**, not because of what it asks.
+- **The store is trusted because of where it is**, not because of what it asks.
   That is why the bind is enforced and the token exists for the split case.

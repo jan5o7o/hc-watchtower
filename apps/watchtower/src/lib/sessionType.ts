@@ -3,9 +3,9 @@
 // Only two of the three are stored. `kind` is the session's own column — `pi`
 // or `terminal` — and it says which program runs in that terminal. "Task" is
 // not a program; it is where the session came from. The pointer lives on the
-// card (`sessionId`, in the lens, which owns cards), so it is derived from the
+// card (`sessionId`, in the store, which owns cards), so it is derived from the
 // cards rather than copied onto the session row: a copy would have to be kept
-// in step with a card the lens may delete, and a run started before the tag
+// in step with a card the store may delete, and a run started before the tag
 // existed would still read as an ordinary pi session in a list that is about to
 // say "this run was started by a card".
 

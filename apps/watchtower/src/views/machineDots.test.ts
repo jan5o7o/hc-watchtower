@@ -5,7 +5,7 @@
 // colour beside its name. Three places still named a machine in words only: a
 // project page's session rows, a board card's machine chip, and the session
 // chat header. Each carries a different id — a session's gateway id, a board
-// card's machine id, a space's lens id — so all of them read the one palette
+// card's machine id, a space's store id — so all of them read the one palette
 // `useMachineColors` builds from `/api/machines/live` rather than assigning a
 // colour locally.
 //
@@ -63,7 +63,7 @@ describe('the sessions index rows', () => {
 
 describe('the workspaces tab’s space rows', () => {
   test('wear their machine’s colour beside the machine they name', () => {
-    // A space's id is the lens's, which is the key the palette assigns first;
+    // A space's id is the store's, which is the key the palette assigns first;
     // passing it through `colorFor` is what makes the colour agree with the
     // project header, whose chips use the same spelling.
     expect(DETAIL).toMatch(/machineColor=\{colors\.colorFor\(space\.machineId\)\}/);
@@ -130,7 +130,7 @@ describe('the board card’s machine chip', () => {
     expect(BOARD).toContain("import MachineDot from './MachineDot';");
     expect(BOARD).toContain("import { useMachineColors } from '../hooks/useMachineColors';");
     // A card's `machineId` is the gateway's id; `colorFor` answers that and the
-    // lens spelling, so the chip agrees with the project header above it.
+    // store spelling, so the chip agrees with the project header above it.
     expect(BOARD).toMatch(/<MachineDot\s+color=\{colors\.colorFor\(task\.machineId\)\}/);
     // The pill is inline-flex so the dot and the id share its baseline and gap.
     expect(BOARD).toMatch(/inline-flex shrink-0 items-center gap-1 text-muted-foreground/);

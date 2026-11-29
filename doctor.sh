@@ -224,25 +224,25 @@ if [ ! -e "$DATA/auth-secret" ] && [ -z "${AUTH_SECRET:-}" ] && [ "$AUTH_ON" -eq
   ok "session key will be generated at $DATA/auth-secret on first boot"
 fi
 
-# ── 7. the lens ────────────────────────────────────────────────────────────
-section "the lens (the board)"
-LENS=${WATCHTOWER_LENS_URL:-http://127.0.0.1:5281}
+# ── 7. the store ────────────────────────────────────────────────────────────
+section "the store (the board)"
+STORE=${WATCHTOWER_STORE_URL:-http://127.0.0.1:5281}
 AUTH_HDR=()
-[ -n "${WATCHTOWER_LENS_TOKEN:-}" ] && AUTH_HDR=(-H "authorization: Bearer $WATCHTOWER_LENS_TOKEN")
-ran "curl ${LENS}/health"
-if body=$(curl -fsS --max-time 4 "${AUTH_HDR[@]}" "$LENS/health" 2>/dev/null); then
+[ -n "${WATCHTOWER_STORE_TOKEN:-}" ] && AUTH_HDR=(-H "authorization: Bearer $WATCHTOWER_STORE_TOKEN")
+ran "curl ${STORE}/health"
+if body=$(curl -fsS --max-time 4 "${AUTH_HDR[@]}" "$STORE/health" 2>/dev/null); then
   case "$body" in
-    *'"contract":4'*) ok "lens $LENS (contract 4, $(printf '%s' "$body" | sed -E 's/.*"projects":([0-9]+).*/\1/') projects)" ;;
-    *) warn "lens $LENS answered an unexpected contract: $(printf '%s' "$body" | head -c 160)" ;;
+    *'"contract":4'*) ok "store $STORE (contract 4, $(printf '%s' "$body" | sed -E 's/.*"projects":([0-9]+).*/\1/') projects)" ;;
+    *) warn "store $STORE answered an unexpected contract: $(printf '%s' "$body" | head -c 160)" ;;
   esac
 else
-  warn "lens not answering at $LENS — the gateway starts anyway; /api/projects answers 502 lens_unreachable"
-  note "install it once per host: ./deploy/lens/install.sh"
+  warn "store not answering at $STORE — the gateway starts anyway; /api/projects answers 502 store_unreachable"
+  note "install it once per host: ./deploy/store/install.sh"
 fi
-case "$LENS" in
+case "$STORE" in
   http://127.0.0.1*|http://localhost*) : ;;
-  *) [ -n "${WATCHTOWER_LENS_TOKEN:-}" ] && ok "lens is not on loopback, and a token is set" \
-       || bad "lens is not on loopback and no WATCHTOWER_LENS_TOKEN — the lens will refuse to bind" ;;
+  *) [ -n "${WATCHTOWER_STORE_TOKEN:-}" ] && ok "store is not on loopback, and a token is set" \
+       || bad "store is not on loopback and no WATCHTOWER_STORE_TOKEN — the store will refuse to bind" ;;
 esac
 
 # ── 8. port ────────────────────────────────────────────────────────────────

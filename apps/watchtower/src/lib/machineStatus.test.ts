@@ -45,14 +45,14 @@ describe('machineStatus', () => {
 describe('livenessByKey', () => {
   const payload = [
     // The core's own host: one id, no aliases (its `core_name` is null).
-    { id: 'local', lensId: 'vps', coreName: null, reachable: true },
+    { id: 'local', storeId: 'vps', coreName: null, reachable: true },
     // Registered the usual way: two spellings for one machine.
-    { id: 'pop', lensId: 'machine-b', coreName: 'machine-b', reachable: false },
+    { id: 'pop', storeId: 'machine-b', coreName: 'machine-b', reachable: false },
     // A machine the core dials and the registry has no row for: its id is
     // `core:<name>`, so the core's own name is the only spelling a project can
     // have written down — and the machines page's own header calls that "register
     // me", not "does not exist".
-    { id: 'core:machine-b', lensId: null, coreName: 'machine-b', reachable: false },
+    { id: 'core:machine-b', storeId: null, coreName: 'machine-b', reachable: false },
   ];
 
   test('answers in both vocabularies, so a badge labelled with either finds its machine', () => {
@@ -69,8 +69,8 @@ describe('livenessByKey', () => {
     // Two machines must not answer for one another's id, which is the rule
     // `machineColorMap` keeps for the same reason.
     const map = livenessByKey([
-      { id: 'mini', lensId: 'mini', coreName: null, reachable: true },
-      { id: 'elsewhere', lensId: 'mini', coreName: 'mini', reachable: false },
+      { id: 'mini', storeId: 'mini', coreName: null, reachable: true },
+      { id: 'elsewhere', storeId: 'mini', coreName: 'mini', reachable: false },
     ]);
     expect(machineStatus('mini', map)).toBe('online');
   });

@@ -1,6 +1,6 @@
 # Operating it
 
-Running the two processes after they are installed: start, stop, logs, backup,
+Running it after it is installed: start, stop, logs, backup,
 restore, upgrade, credential rotation, and what to do with the disk after a year.
 
 Installation, exposure topologies and the ssh prerequisites are in
@@ -13,25 +13,25 @@ Every example uses placeholders: `you`, `/home/you`, `machine-a`,
 
 ---
 
-## 1. The two processes
+## 1. The process, and the board inside it
 
 ```
 browser ──HTTPS──►  gateway  (Bun, :5270)  ──►  hc      (machines, terminals)
                        │                    └─►  ssh    (its own link, for reads)
-                       └──HTTP──►  lens  (:5281)        (projects, cards, runs)
+                       └── store    packages/store        (projects, cards, runs)
 ```
 
-| | gateway | lens |
+| | gateway | store |
 |---|---|---|
-| unit (template) | `hc-watchtower.service` | `watchtower-lens.service` |
-| code | `apps/watchtower/` | `apps/watchtower-lens/` |
-| bind | `127.0.0.1:5270` behind a proxy | `127.0.0.1:5281`, loopback always |
-| installed by | [`deploy/README.md`](../deploy/README.md) | `deploy/lens/install.sh` |
+| unit (template) | `hc-watchtower.service` | `@watchtower/store.service` |
+| code | `apps/watchtower/` | `packages/store/` |
+| bind | `127.0.0.1:5270` behind a proxy | nothing, unless `WATCHTOWER_STORE=standalone`, then `127.0.0.1:5281` |
+| installed by | [`deploy/README.md`](../deploy/README.md) | `deploy/store/install.sh` |
 | per host | one or more | exactly one |
 
-The lens comes up first and goes down last. A gateway started without a lens is
+The store comes up first and goes down last. A gateway started without a store is
 not broken — it serves every page and every terminal — but the project, card and
-board reads answer `502 lens_unreachable` until the lens is there. A second lens
+board reads answer `502 store_unreachable` until the store is there. A second store
 is a second writer for the same cards and is never correct.
 
 ```bash
@@ -39,17 +39,17 @@ sudo systemctl status  hc-watchtower
 sudo systemctl restart hc-watchtower
 sudo systemctl stop    hc-watchtower
 
-sudo systemctl status  watchtower-lens
-sudo systemctl restart watchtower-lens
+sudo systemctl status  @watchtower/store
+sudo systemctl restart @watchtower/store
 ```
 
 | task | command | note |
 |---|---|---|
-| start at boot | `sudo systemctl enable --now watchtower-lens`, then the same for `hc-watchtower` | a reboot is not a start unless the unit is enabled, and the lens goes first |
+| start at boot | `sudo systemctl enable --now @watchtower/store`, then the same for `hc-watchtower` | a reboot is not a start unless the unit is enabled, and the store goes first |
 | restart the gateway | `sudo systemctl restart hc-watchtower` | closes every live attach; sessions keep running in `hc` |
 | new UI build | nothing | `dist` is read per request |
 | new server code | `sudo systemctl restart hc-watchtower` | `server/**` is loaded once |
-| new lens code | `./deploy/lens/install.sh` | rsync, unit, restart, health check |
+| new store code | `./deploy/store/install.sh` | rsync, unit, restart, health check |
 
 Both units set `KillMode=control-group`: a restart takes every child with it,
 which includes the reverse `ssh -R` forwards. That is deliberate — a forward
@@ -64,9 +64,9 @@ line in the journal, not a dead host.
 
 ## 2. The two SQLite files
 
-| | gateway | lens |
+| | gateway | store |
 |---|---|---|
-| path | `$WATCHTOWER_DATA/watchtower.sqlite`, default `~/.local/share/watchtower/` | `$WATCHTOWER_LENS_DB`, and the lens installer sets `<prefix>/data/watchtower.sqlite` |
+| path | `$WATCHTOWER_DATA/watchtower.sqlite`, default `~/.local/share/watchtower/` | `$WATCHTOWER_STORE_DB`, and the store installer sets `<prefix>/data/watchtower.sqlite` |
 | what it is | a **cache** of what `hc` reports, plus this gateway's own memory | **the truth**: projects, spaces, cards, runs, meta |
 | if it is lost | re-derived: machines from the registry, terminals from `hc ls --all` | the board is gone |
 | safe to delete | yes, as a reset (§9) | never |
@@ -77,12 +77,12 @@ process knows — the start queue, the custodian log, prompt edits, the worktree
 rows, session rows and their recorded usage. Deleting it is a reset, not a
 cleanup.
 
-The lens runs `journal_mode = WAL` (`apps/watchtower-lens/src/registry.ts`), so
+The store runs `journal_mode = WAL` (`packages/store/src/registry.ts`), so
 the file you see is not the whole database while the service is up: recent
 commits are in `watchtower.sqlite-wal` until a checkpoint. That one fact decides
 how to copy it.
 
-Both migrate in place, and migrations are **forward-only**: the lens on open
+Both migrate in place, and migrations are **forward-only**: the store on open
 (`migrate()`), the gateway on boot (additive `ensureColumn` plus one legacy drop).
 A newer binary can open an older file; an older binary cannot open a newer one.
 Back up before any upgrade for that reason alone.
@@ -91,34 +91,34 @@ Back up before any upgrade for that reason alone.
 
 ## 3. Backup
 
-Back up the lens every day you care about the board, and both files before every
+Back up the store every day you care about the board, and both files before every
 upgrade.
 
-### The lens — the one that matters
+### The store — the one that matters
 
 `.backup` is SQLite's own consistent copy; it reads through the WAL and needs no
 downtime:
 
 ```bash
-LENS_DB=/home/you/.local/share/hc-watchtower-lens/data/watchtower.sqlite
+STORE_DB=/home/you/.local/share/hc-@watchtower/store/data/watchtower.sqlite
 mkdir -p /home/you/backups
-sqlite3 "$LENS_DB" ".backup '/home/you/backups/lens-$(date +%F).sqlite'"
+sqlite3 "$STORE_DB" ".backup '/home/you/backups/store-$(date +%F).sqlite'"
 ```
 
-A plain `cp` of a running lens is not a backup: it takes the `.sqlite` file and
+A plain `cp` of a running store is not a backup: it takes the `.sqlite` file and
 leaves the `-wal` behind, which loses everything committed since the last
-checkpoint. If you would rather copy files than use `sqlite3`, stop the lens
+checkpoint. If you would rather copy files than use `sqlite3`, stop the store
 first:
 
 ```bash
-sudo systemctl stop watchtower-lens
-cp /home/you/.local/share/hc-watchtower-lens/data/watchtower.sqlite* /home/you/backups/
-sudo systemctl start watchtower-lens
+sudo systemctl stop @watchtower/store
+cp /home/you/.local/share/hc-@watchtower/store/data/watchtower.sqlite* /home/you/backups/
+sudo systemctl start @watchtower/store
 ```
 
-While the lens is stopped the gateways still serve: sessions, terminals, chat and
+While the store is stopped the gateways still serve: sessions, terminals, chat and
 the fleet are unaffected, and only the project/card/board reads answer
-`502 lens_unreachable`. Keep it to seconds. The `-wal` and `-shm` files belong
+`502 store_unreachable`. Keep it to seconds. The `-wal` and `-shm` files belong
 with a stopped copy; a backup is the set, or one `.backup` file, never the bare
 `.sqlite` on its own.
 
@@ -131,7 +131,7 @@ cp "$WT_DATA/machines.json" /home/you/backups/
 ```
 
 `machines.json` is small, hand-editable, and not reproducible: it is the only
-record of each machine's ssh target, `lens_id` and `hc` name.
+record of each machine's ssh target, `store_id` and `hc` name.
 
 ### The credential
 
@@ -145,19 +145,19 @@ sudo install -m 600 /etc/hc-watchtower.env /home/you/backups/hc-watchtower.env
 
 ### Restore
 
-The lens:
+The store:
 
 ```bash
-sudo systemctl stop watchtower-lens
-rm -f /home/you/.local/share/hc-watchtower-lens/data/watchtower.sqlite-wal \
-      /home/you/.local/share/hc-watchtower-lens/data/watchtower.sqlite-shm
-cp /home/you/backups/lens-2026-01-14.sqlite \
-   /home/you/.local/share/hc-watchtower-lens/data/watchtower.sqlite
-sudo systemctl start watchtower-lens
-curl -fsS http://127.0.0.1:5281/health
+sudo systemctl stop @watchtower/store
+rm -f /home/you/.local/share/hc-@watchtower/store/data/watchtower.sqlite-wal \
+      /home/you/.local/share/hc-@watchtower/store/data/watchtower.sqlite-shm
+cp /home/you/backups/store-2026-01-14.sqlite \
+   /home/you/.local/share/hc-@watchtower/store/data/watchtower.sqlite
+sudo systemctl start @watchtower/store
+curl -fsS http://127.0.0.1:5281/health   # only in standalone mode
 ```
 
-Nothing on the gateway side needs restarting: it reads the lens per request, and
+Nothing on the gateway side needs restarting: it reads the store per request, and
 its `contract` check runs again on the next boot. The stale `-wal`/`-shm` must go
 with the old file, or SQLite replays a journal that belongs to a database the
 restored one replaced.
@@ -181,7 +181,7 @@ that exists for exactly this case.
 
 ## 4. Upgrading
 
-Back up both databases first (§3): the lens migrates on open and the gateway on
+Back up both databases first (§3): the store migrates on open and the gateway on
 boot, and both are forward-only.
 
 ### Checkout
@@ -243,11 +243,11 @@ cannot `renameat2(RENAME_EXCHANGE)` rather than falling back to a window.
 | `dist/**` (the SPA) | no — `serveStatic` opens the file per request |
 | `server/**` | yes |
 | `package.json` (release) | yes, and the tarball is the change |
-| the lens (`apps/watchtower-lens/**`) | yes, and only one lens exists to restart |
+| the store (`packages/store/**`) | yes, and only one store exists to restart |
 | `machines.json` | yes for a hand edit — boot reads it; the machine's `settings` tab writes the file and the cache row together, so its edit needs no restart |
 | `/etc/hc-watchtower.env` | yes |
 
-The lens is a separate unit and a separate upgrade. `deploy/lens/install.sh`
+The store is a separate unit and a separate upgrade. `deploy/store/install.sh`
 rsyncs the tree, rewrites the unit only when its bytes change, restarts only when
 the unit or the tree changed, and ends by curling `/health` and printing the
 answer. It never touches `data/`.
@@ -289,12 +289,12 @@ out records the token's `jti` in `session_revoked` and prunes it at `exp`, so
 ## 6. Two gateways on one host
 
 Legitimate — a stage instance beside prod, or an evaluation build from a git
-worktree — and it has three rules, because the two processes are not as isolated
+worktree — and it has three rules, because two gateways are not as isolated
 as they look.
 
 | must differ | why |
 |---|---|
-| `WATCHTOWER_DATA` | two processes in one data directory share one SQLite file (two writers) and one `auth-secret` (cookies interchangeable between instances) |
+| `WATCHTOWER_DATA` | two gateways in one data directory share one SQLite file (two writers) and one `auth-secret` (cookies interchangeable between instances) |
 | `PORT` | one listener per port |
 | the unit | one unit cannot run two processes |
 
@@ -302,7 +302,7 @@ as they look.
 the shell draws it in the header before the stream state. Unset draws nothing, so
 set it whenever more than one instance answers.
 
-What they *share*, on purpose: one lens (`:5281`), one `hc` core, and therefore
+What they *share*, on purpose: one board (one `store.sqlite`, or one store service), one `hc` core, and therefore
 one fleet. A card created on either is a real card on both, and a session started
 from either is a real terminal both can see — a second instance is not a sandbox.
 
@@ -319,7 +319,7 @@ Both units log to the journal (`StandardOutput=journal`, `StandardError=journal`
 sudo journalctl -u hc-watchtower -n 80 --no-pager
 sudo journalctl -u hc-watchtower -f
 sudo journalctl -u hc-watchtower --since '30 min ago'
-sudo journalctl -u watchtower-lens -n 80 --no-pager
+sudo journalctl -u @watchtower/store -n 80 --no-pager
 ```
 
 ### A healthy gateway boot
@@ -331,18 +331,18 @@ hc-watchtower gateway listening on http://127.0.0.1:5270
   static  /home/you/apps/hc-watchtower/dist/client
   auth    session cookie (hs256 jwt, 12h; basic kept for scripts; direct loopback skips it)
   board   tick every 60s — hand-offs, stalled runs, queued starts
-  lens    contract 4
+  store    contract 4
   pi      /home/you/.local/bin/pi
 ```
 
-The lines down to `board` are printed on the way up. `lens` and `pi` are two
+The lines down to `board` are printed on the way up. `store` and `pi` are two
 checks fired once the listener is live, so they land a moment later and in either
 order. Each of them has a warning instead of its line when it fails, and neither
 is a boot failure:
 
 ```
-  lens    cannot check — <reason>
-  lens    CONTRACT MISMATCH — this gateway expects 4, the lens at … reports …
+  store    cannot check — <reason>
+  store    CONTRACT MISMATCH — this gateway expects 4, the store at … reports …
   pi      MISSING — not found on PATH, ~/.local/bin or ~/.bun/bin; sessions cannot be created until it is installed
   pi      cannot check — <hc's error>; sessions will fail if it is not installed
 ```
@@ -350,15 +350,15 @@ is a boot failure:
 A verified `pi` is cached for the life of the process; a failure is re-tried every
 30 s, so installing it clears the banner without a restart.
 
-### A healthy lens boot
+### A healthy store boot
 
 ```
-watchtower-lens listening on http://127.0.0.1:5281/ (db /home/you/.local/share/hc-watchtower-lens/data/watchtower.sqlite) — loopback only, no token
+  store    embedded at /home/you/.local/share/watchtower/store.sqlite
 ```
 
 `archived N done cards older than a day` appears after it when the sweep moved
 something. The sweep runs once at boot and every `TASK_ARCHIVE_SWEEP_MS` (60 s),
-because the lens is the single writer and a closed browser or a restarted gateway
+because the store is the single writer and a closed browser or a restarted gateway
 must not be what decides whether a card leaves the board. It is a flag, not a
 delete: `/archive` reads them back.
 
@@ -369,7 +369,7 @@ These exit instead of serving, on purpose:
 ```
 watchtower: /home/you/.local/share/watchtower/machines.json is an empty array of machines — name the machines you own, or remove the registry so this gateway derives this host as its only machine
 watchtower: refusing to bind 0.0.0.0 without credentials — anyone who can reach this port could start a session on your machines.
-watchtower-lens: refusing to bind 0.0.0.0 without a token — this port has no authentication and holds the whole board.
+@watchtower/store: refusing to bind 0.0.0.0 without a token — this port has no authentication and holds the whole board.
 ```
 
 A fourth lives earlier: `AUTH_SECRET must be at least 32 characters`. A secret
@@ -417,8 +417,8 @@ exists and is the current build (`ls dist/client/index.html`), then
 | gateway `session` rows | every session ever created, one row each; nothing prunes them | nothing — a row is the record of a run and of its session id |
 | gateway `custodian_log` | every custodian question | `CUSTODIAN_LOG_KEEP`, 200 per project, pruned on write |
 | gateway `queue` / `proposal` | intents, not history | pruned when the card moves on / the claim is released |
-| lens cards | every card ever written | the archive sweep moves `done` cards off the board after a day; the rows stay |
-| lens `project_meta` | notes, links, images — image bytes live in the database | 200 notes, 50 links, 24 images per project; 4 MB per image, 2 000 characters per entry description, 20 000 per note |
+| store cards | every card ever written | the archive sweep moves `done` cards off the board after a day; the rows stay |
+| store `project_meta` | notes, links, images — image bytes live in the database | 200 notes, 50 links, 24 images per project; 4 MB per image, 2 000 characters per entry description, 20 000 per note |
 | pi's transcripts | one JSONL per session, on the machine that ran it | nothing — and that file is where usage and cost are read from |
 | worktree directories | one per card run, on the machine that ran it | nothing; removal is a decision |
 | the journal | everything both processes print | `journald.conf` (see `man journald.conf`), not this app |
@@ -445,8 +445,8 @@ exists and is the current build (`ls dist/client/index.html`), then
 
 ### What must not be deleted
 
-- **The lens database.** It is the board.
-- **`machines.json`.** It is the only record of each machine's target, `lens_id`
+- **The store database.** It is the board.
+- **`machines.json`.** It is the only record of each machine's target, `store_id`
   and `hc` name.
 - **`/etc/hc-watchtower.env`.** The credential.
 - **`<data>/auth-secret`.** Deleting it is a rotation, not a cleanup: every

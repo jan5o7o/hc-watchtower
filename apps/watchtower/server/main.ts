@@ -6,9 +6,9 @@
 //
 //   GET /api/health    gateway + local herdr + cache status
 //   GET /api/machines  the machine registry with live-ish metadata
-//   GET /api/projects  proxy to the lens ($WATCHTOWER_LENS_URL, default
+//   GET /api/projects  proxy to the store ($WATCHTOWER_STORE_URL, default
 //                      http://127.0.0.1:5281) — the one non-herdr upstream
-//   POST /api/projects same upstream, creating a project (needs WATCHTOWER_LENS_URL)
+//   POST /api/projects same upstream, creating a project (needs WATCHTOWER_STORE_URL)
 //   GET /*             dist/ with SPA fallback (dev falls back to a notice)
 //
 // Auth is a session cookie carrying a signed JWT, issued by the login form from
@@ -30,12 +30,15 @@ import {
   HOST,
   INSTANCE,
   isLoopbackHost,
-  lensToken,
+  storeToken,
+  STORE_DB,
+  STORE_MODE,
   PORT,
   ensureRuntimeDirs,
-  lensBase,
+  storeBase,
   PROJECTS_ROOT,
 } from './config';
+import { useEmbeddedStore, storeIsEmbedded } from './store';
 import { readFileSync } from 'node:fs';
 import {
   claimProposal,
@@ -58,7 +61,7 @@ import {
   upsertQueue,
 } from './db';
 import { holderFor, lineRanks, nextToStart, prune, queueSlot, type QueueSlot, type QueueTerminal } from './queue';
-import { lensFetch } from './lens';
+import { storeFetch } from './store';
 import { fleetTree, unregisteredCoreMachines, type FleetAgent } from './fleet/snapshot';
 import { machineLivePayload } from './fleet/live';
 import { editMachine } from './editMachine';
@@ -122,7 +125,7 @@ import {
   type Handoff,
   type Proposal,
 } from './board';
-// The lens's contract (plan W3). Types only, deliberately: the gateway ships as a
+// The store's contract (plan W3). Types only, deliberately: the gateway ships as a
 // flat tarball with no `node_modules`, so a runtime import of a workspace package
 // would leave the release broken (§5). `Task` replaces the hand-copied `CardRow`.
 import type { Task } from '@watchtower/contract';
@@ -219,16 +222,35 @@ function hcStatus(): { ok: boolean; version?: string; socket?: string; status?: 
 
 
 /**
- * The lens contract this gateway is written against (plan W3).
+ * The store contract this gateway is written against (plan W3).
  *
  * A copy, not an import: the gateway ships as a flat tarball with no
  * `node_modules` (§5), so `CONTRACT_VERSION` from `packages/contract` cannot be
- * imported at runtime. `checkLensContract` below is what keeps the copy honest —
- * it asks the lens and says so when the two disagree.
+ * imported at runtime. `checkStoreContract` below is what keeps the copy honest —
+ * it asks the store and says so when the two disagree.
  */
 const CONTRACT_VERSION = 4;
 
-/** One `GET /health` at boot: log the lens's contract, warn loudly on drift. */
+/**
+ * The version this build is, read from the package.json beside `server/`.
+ *
+ * It used to be a literal here, which made five places to bump for one release
+ * (four package.json files and this line) and one of them always forgotten. Both
+ * layouts have the file next to the code: `apps/watchtower/package.json` in the
+ * repo, `<prefix>/package.json` in a release. A parse failure is not worth a crash
+ * on a health route, so it degrades to `unknown` — which is a version nobody ships
+ * by accident.
+ */
+const VERSION = (() => {
+  try {
+    return (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string })
+      .version ?? 'unknown';
+  } catch {
+    return 'unknown';
+  }
+})();
+
+/** One `GET /health` at boot: log the store's contract, warn loudly on drift. */
 /**
  * Refuse to start a gateway the network can reach without a password.
  *
@@ -252,48 +274,78 @@ function bindIsAllowed(): boolean {
   return false;
 }
 
-async function checkLensContract(): Promise<void> {
-  const base = lensBase();
+/**
+ * Boot the board in this process, when that is the shape this host runs.
+ *
+ * The store's handler is the same one its own server would pass to `Bun.serve`, so
+ * this is not a second implementation of the routes: it is the same routes with the
+ * socket taken out. Done before the gateway binds, because a board that cannot open
+ * its database is a startup failure — the failure this arrangement exists to make
+ * loud instead of a `502` on the first request that touches a project.
+ */
+async function startEmbeddedStore(): Promise<void> {
+  if (STORE_MODE !== 'embedded') return;
+  // An old `hc-watchtower-store.service` still running is a second writer on one
+  // SQLite file: two archive sweeps, two caches, and bugs that look like corruption.
+  const busy = await fetch('http://127.0.0.1:5281/health', { signal: AbortSignal.timeout(600) })
+    .then((res) => res.ok)
+    .catch(() => false);
+  if (busy) {
+    console.error(
+      'watchtower: a store is already listening on 127.0.0.1:5281, and this gateway embeds its own.\n' +
+        '  Two writers on one board: stop the old service (systemctl disable --now hc-watchtower-store),\n' +
+        '  or run this gateway with WATCHTOWER_STORE=standalone to keep using it.',
+    );
+    process.exit(1);
+  }
+  const { createStore } = await import('@watchtower/store');
+  const store = createStore({ dbPath: STORE_DB });
+  useEmbeddedStore(store.handler);
+  console.log(`  store    embedded at ${store.dbPath}`);
+}
+
+async function checkStoreContract(): Promise<void> {
+  const base = storeBase();
   try {
-    const res = await lensFetch(`/health`, {
+    const res = await storeFetch(`/health`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(3_000),
     });
     if (!res.ok) {
-      console.warn(`  lens    cannot check — ${base}/health answered ${res.status}`);
+      console.warn(`  store    cannot check — ${base}/health answered ${res.status}`);
       return;
     }
     const body = (await res.json()) as { contract?: unknown };
     if (body.contract === CONTRACT_VERSION) {
-      console.log(`  lens    contract ${body.contract}`);
+      console.log(`  store    contract ${body.contract}`);
       return;
     }
     console.warn(
-      `  lens    CONTRACT MISMATCH — this gateway expects ${CONTRACT_VERSION}, the lens at ${base} reports ` +
+      `  store    CONTRACT MISMATCH — this gateway expects ${CONTRACT_VERSION}, the store at ${base} reports ` +
         `${JSON.stringify(body.contract)}; card reads will answer 502 contract_mismatch until they agree`,
     );
   } catch (err) {
-    // Not fatal, same as the pi probe: the lens may simply be starting, and every
+    // Not fatal, same as the pi probe: the store may simply be starting, and every
     // route that does not read a card works without it. The board's 502 is the
     // per-request version of this line.
-    console.warn(`  lens    cannot check — ${lensReason(err)}`);
+    console.warn(`  store    cannot check — ${storeReason(err)}`);
   }
 }
 
 /**
- * A project that the lens renumbered, seen from this cache's side.
+ * A project that the store renumbered, seen from this cache's side.
  *
- * The lens used to derive a project's id from its name; it assigns one now, so
+ * The store used to derive a project's id from its name; it assigns one now, so
  * the ids this cache wrote down before that (`p_etch`) name nothing. The project
  * read carries `legacyId` for exactly this: one pass moves this cache's own
  * references — a session's project, a custodian question — onto the new id, so a
  * renumbering does not quietly empty every project's sessions tab. Runs once per
- * process (the ids only change when the lens migrates, which is once), retried
- * on the project read if the lens was not up at boot.
+ * process (the ids only change when the store migrates, which is once), retried
+ * on the project read if the store was not up at boot.
  */
 let projectIdsReconciled = false;
 
-interface LensProjectRow {
+interface StoreProjectRow {
   id: string;
   name: string;
   legacyId?: string | null;
@@ -302,25 +354,25 @@ interface LensProjectRow {
 function reconcileProjectRows(rows: unknown): number {
   if (!Array.isArray(rows)) return 0;
   let changed = 0;
-  for (const row of rows as LensProjectRow[]) {
+  for (const row of rows as StoreProjectRow[]) {
     if (!row || typeof row.id !== 'string' || typeof row.legacyId !== 'string') continue;
     changed += remapProjectId(row.legacyId, row.id);
   }
-  if (changed > 0) console.log(`  projects ${changed} cached reference(s) moved onto the lens's assigned ids`);
+  if (changed > 0) console.log(`  projects ${changed} cached reference(s) moved onto the store's assigned ids`);
   projectIdsReconciled = true;
   return changed;
 }
 
 async function reconcileProjectIds(): Promise<void> {
   try {
-    const res = await lensFetch(`/projects`, {
+    const res = await storeFetch(`/projects`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(3_000),
     });
     if (!res.ok) return;
     reconcileProjectRows(await res.json());
   } catch {
-    // The lens may simply be starting: the project read retries this.
+    // The store may simply be starting: the project read retries this.
   }
 }
 
@@ -329,13 +381,13 @@ async function reconcileProjectIds(): Promise<void> {
  *
  * The worktree list shows it so a person can see which checkout is in use
  * *before* starting a run in it — the same fact `checkout_busy` is about, said
- * earlier. Best effort by design: a missing lens is a count of zero, never a
+ * earlier. Best effort by design: a missing store is a count of zero, never a
  * failed read of the list itself.
  */
 async function countCardsByCwd(projectId: string): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   try {
-    const res = await lensFetch(`/tasks?project=${encodeURIComponent(projectId)}`, {
+    const res = await storeFetch(`/tasks?project=${encodeURIComponent(projectId)}`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(3_000),
     });
@@ -355,7 +407,7 @@ async function countCardsByCwd(projectId: string): Promise<Map<string, number>> 
  * session with a project id but no name is still correctly scoped. */
 async function projectNameOf(projectId: string): Promise<string | null> {
   try {
-    const res = await lensFetch(`/projects`, {
+    const res = await storeFetch(`/projects`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(2_000),
     });
@@ -368,7 +420,7 @@ async function projectNameOf(projectId: string): Promise<string | null> {
 }
 
 /**
- * The lens answers a card shape this gateway was not written for.
+ * The store answers a card shape this gateway was not written for.
  *
  * A response that parses as JSON but is missing `title` or `state` used to fail
  * later and somewhere else — `card.title.toLowerCase()` threw a 500 deep inside
@@ -415,30 +467,30 @@ function contractMismatchResponse(err: unknown): Response | null {
 }
 
 async function readCard(id: string): Promise<Task | null> {
-  const res = await lensFetch(`/tasks`, {
+  const res = await storeFetch(`/tasks`, {
     headers: { accept: 'application/json' },
     signal: AbortSignal.timeout(3_000),
   });
-  if (!res.ok) throw new Error(`the lens answered ${res.status}`);
+  if (!res.ok) throw new Error(`the store answered ${res.status}`);
   const rows = assertCards(await res.json());
   return rows.find((row) => row.id === id) ?? null;
 }
 
 async function patchCard(id: string, patch: Record<string, unknown>): Promise<void> {
-  const res = await lensFetch(`/tasks/${id}`, {
+  const res = await storeFetch(`/tasks/${id}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify(patch),
     signal: AbortSignal.timeout(3_000),
   });
-  if (!res.ok) throw new Error(`the lens answered ${res.status}`);
+  if (!res.ok) throw new Error(`the store answered ${res.status}`);
 }
 
 /**
  * Records the cost of a card's settled run on the card itself.
  *
  * A card in `done` is finished work, and what it cost is part of that record —
- * so it is written to the lens, which outlives this cache and is shared with
+ * so it is written to the store, which outlives this cache and is shared with
  * every other gateway on the host. Two guards keep the write off a poll loop:
  * only a card whose run is `finished` (a settled turn) has a total to record, and
  * only a card that has none yet is written to; a failure is retried after
@@ -476,11 +528,11 @@ const USAGE_MIRROR_RETRY_MS = 10 * 60_000;
 /** Every card, or one project's. Watchtower owns them; this only reads. */
 async function readTasks(projectId?: string): Promise<Task[]> {
   const query = projectId ? `?project=${encodeURIComponent(projectId)}` : '';
-  const res = await lensFetch(`/tasks${query}`, {
+  const res = await storeFetch(`/tasks${query}`, {
     headers: { accept: 'application/json' },
     signal: AbortSignal.timeout(3_000),
   });
-  if (!res.ok) throw new Error(`the lens answered ${res.status}`);
+  if (!res.ok) throw new Error(`the store answered ${res.status}`);
   return assertCards(await res.json());
 }
 
@@ -918,7 +970,7 @@ async function applyProposals(
       // both create the same card.
       if (!claimProposal(claim)) continue;
       try {
-        const res = await lensFetch(`/tasks`, {
+        const res = await storeFetch(`/tasks`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', accept: 'application/json' },
           body: JSON.stringify({
@@ -939,7 +991,7 @@ async function applyProposals(
           console.warn(
             `  proposal from session ${session.id} refused: ${body?.detail ?? body?.error ?? `HTTP ${res.status}`}`,
           );
-          break; // the lens is refusing everything this read; stop asking
+          break; // the store is refusing everything this read; stop asking
         }
         const card = (await res.json()) as { id?: string };
         if (card.id) confirmProposal({ ...claim, cardId: card.id });
@@ -1044,7 +1096,7 @@ async function startTask(id: string, body: { machineId?: string; cwd?: string })
   try {
     card = await readCard(id);
   } catch (err) {
-    return contractMismatchResponse(err) ?? json({ error: 'lens_unreachable', detail: lensReason(err) }, 502);
+    return contractMismatchResponse(err) ?? json({ error: 'store_unreachable', detail: storeReason(err) }, 502);
   }
   if (!card) return json({ error: 'task_not_found', task: id }, 404);
   if (card.state === 'doing') {
@@ -1076,7 +1128,7 @@ async function startTask(id: string, body: { machineId?: string; cwd?: string })
   // directory edit the same files, and no later step can untangle that — so the
   // second start is refused with the card that holds the checkout.
   try {
-    const res = await lensFetch(`/tasks`, {
+    const res = await storeFetch(`/tasks`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(3_000),
     });
@@ -1106,7 +1158,7 @@ async function startTask(id: string, body: { machineId?: string; cwd?: string })
   const createsRepo = /gh repo create|git remote add|git init/i.test(`${card.title} ${card.brief} ${acceptance}`);
   const project = await (async () => {
     try {
-      const res = await lensFetch(`/projects`, {
+      const res = await storeFetch(`/projects`, {
         headers: { accept: 'application/json' },
         signal: AbortSignal.timeout(3_000),
       });
@@ -1260,7 +1312,7 @@ async function enqueueTask(id: string, body: { machineId?: string; cwd?: string 
   try {
     card = await readCard(id);
   } catch (err) {
-    return contractMismatchResponse(err) ?? json({ error: 'lens_unreachable', detail: lensReason(err) }, 502);
+    return contractMismatchResponse(err) ?? json({ error: 'store_unreachable', detail: storeReason(err) }, 502);
   }
   if (!card) return json({ error: 'task_not_found', task: id }, 404);
   if (card.state === 'doing') {
@@ -1367,11 +1419,11 @@ async function repoExists(repo: string): Promise<{ ok: true } | { ok: false; det
   return { ok: true };
 }
 
-function lensReason(err: unknown): string {
+function storeReason(err: unknown): string {
   if (err instanceof Error) {
     // `AbortSignal.timeout` rejects with a TimeoutError; its message is the
     // uninformative "The operation was aborted", so say what actually happened.
-    if (err.name === 'TimeoutError') return 'the lens did not answer within 3000 ms';
+    if (err.name === 'TimeoutError') return 'the store did not answer within 3000 ms';
     return err.message;
   }
   return String(err);
@@ -1814,7 +1866,7 @@ const server = Bun.serve({
       const name = (body.name ?? '').trim();
       if (!machineId || !name) return json({ error: 'machineId and name are required' }, 400);
       // A project link is optional: it is what makes a session a project session
-      // rather than a direct one. Ids come from the lens; anything that
+      // rather than a direct one. Ids come from the store; anything that
       // does not look like one is refused rather than stored.
       const projectId = typeof body.projectId === 'string' ? body.projectId.trim() : '';
       if (projectId && !/^[A-Za-z0-9_-]{1,64}$/.test(projectId)) {
@@ -2126,7 +2178,7 @@ const server = Bun.serve({
       return json({
         ok: true,
         service: 'hc-watchtower',
-        version: '0.1.0',
+        version: VERSION,
         // Which of this host's gateways answered — `null` on the fleet's own, and
         // the shell's only way to say "you are on a worktree build"
         // (`WATCHTOWER_INSTANCE`, `server/instance.ts`).
@@ -2150,7 +2202,7 @@ const server = Bun.serve({
       const worktrees = await listWorktrees(projectId);
       // How many cards point at each directory, and the ones git has that this
       // gateway did not cut (a person's own `git worktree add` in a session).
-      // Best effort: a missing lens is a count of zero, not a failed read.
+      // Best effort: a missing store is a count of zero, not a failed read.
       const cards = await countCardsByCwd(projectId);
       return json({
         ok: true,
@@ -2267,17 +2319,16 @@ const server = Bun.serve({
       return json(await machineLivePayload());
     }
 
-    // ── projects (the lens) ───────────────────────────────────────────
+    // ── projects (the store) ───────────────────────────────────────────
     // The one upstream that is not herdr. Truth about projects, workspaces,
-    // runs and placement lives in the lens on loopback; this gateway only
+    // runs and placement lives in the store on loopback; this gateway only
     // forwards it, which is why there is no table, no cache and no import from
-    // that repo. `WATCHTOWER_LENS_URL` is read
-    // per request by `lensBase()`: it is optional, and an unset value must not
+    // that repo. `WATCHTOWER_STORE_URL` is read
+    // per request by `storeBase()`: it is optional, and an unset value must not
     // be a boot-time decision.
     if (pathname === '/api/projects' && req.method === 'GET') {
-      const base = lensBase();
       try {
-        const upstream = await fetch(`${base}/projects`, {
+        const upstream = await storeFetch('/projects', {
           headers: { accept: 'application/json' },
           signal: AbortSignal.timeout(3_000),
         });
@@ -2287,13 +2338,13 @@ const server = Bun.serve({
           // is not there, and the UI has one card for both.
           return json(
             {
-              error: 'lens_unreachable',
-              detail: `the lens answered ${upstream.status}${body ? `: ${body.slice(0, 200)}` : ''}`,
+              error: 'store_unreachable',
+              detail: `the store answered ${upstream.status}${body ? `: ${body.slice(0, 200)}` : ''}`,
             },
             502,
           );
         }
-        // The one thing read out of it: a project the lens renumbered carries
+        // The one thing read out of it: a project the store renumbered carries
         // `legacyId`, and this cache's own references are moved onto the new id
         // once. The body itself is still passed through unchanged below.
         if (!projectIdsReconciled) {
@@ -2311,21 +2362,21 @@ const server = Bun.serve({
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
         });
       } catch (err) {
-        return json({ error: 'lens_unreachable', detail: lensReason(err) }, 502);
+        return json({ error: 'store_unreachable', detail: storeReason(err) }, 502);
       }
     }
 
-    // The one write. It is only accepted when the upstream is *named*: the GET
-    // default exists to read a local instance, and creating in a guessed host
-    // is not a risk worth taking for one form.
+    // The one write. Over a socket it is only accepted when the upstream is
+    // *named*: the GET default exists to read a local instance, and creating in a
+    // guessed host is not a risk worth taking for one form. Embedded, the store is
+    // this process, so there is no host to guess and nothing to name.
     if (pathname === '/api/projects' && req.method === 'POST') {
-      // Unlike the GET, no default: an unset var is a refusal, not loopback.
-      const base = (process.env.WATCHTOWER_LENS_URL?.trim() ?? '').replace(/\/+$/, '');
-      if (!base) {
+      const named = (process.env.WATCHTOWER_STORE_URL?.trim() ?? '').replace(/\/+$/, '');
+      if (!storeIsEmbedded() && !named) {
         return json(
           {
-            error: 'lens_unreachable',
-            detail: 'WATCHTOWER_LENS_URL is not set — projects are created in the lens',
+            error: 'store_unreachable',
+            detail: 'WATCHTOWER_STORE_URL is not set — projects are created in the store',
           },
           502,
         );
@@ -2340,10 +2391,10 @@ const server = Bun.serve({
         if (draft.name && !wantsRepo) {
           const machines = listMachines();
           // The form and the API speak two id spaces: this gateway's (`local`)
-          // and the lens's (`vps`), bridged by the machine row's lens id —
-          // `lens_id` in the registry seed, the `watchtower_id` column here (the
+          // and the store's (`vps`), bridged by the machine row's store id —
+          // `store_id` in the registry seed, the `watchtower_id` column here (the
           // cache's storage name for the same value). Accept both, because the
-          // create form posts the one the lens can honour.
+          // create form posts the one the store can honour.
           const hcMachineOf = (id: string | undefined) => {
             if (!id) return machines.find((m) => !m.hc_name) ?? null;
             return machines.find((m) => m.id === id) ?? machines.find((m) => m.watchtower_id === id) ?? null;
@@ -2352,13 +2403,13 @@ const server = Bun.serve({
           if (!target) {
             return json({ error: 'machine_unknown', detail: `no machine "${draft.machineId}"` }, 400);
           }
-          // The lens names machines its own way (vps/machine-a/mini); the bridge is
-          // this row's lens id. Without this the create answers `unknown_machine`
+          // The store names machines its own way (vps/machine-a/mini); the bridge is
+          // this row's store id. Without this the create answers `unknown_machine`
           // for a machine this gateway plainly has.
-          const lensId = target.watchtower_id;
-          if (!lensId) {
+          const storeId = target.watchtower_id;
+          if (!storeId) {
             return json(
-              { error: 'machine_unmapped', detail: `${target.label} has no lens_id, so a project cannot be placed on it` },
+              { error: 'machine_unmapped', detail: `${target.label} has no store_id, so a project cannot be placed on it` },
               400,
             );
           }
@@ -2367,14 +2418,14 @@ const server = Bun.serve({
           if (!prepared.ok) return json({ error: prepared.error, detail: prepared.detail }, 400);
           // Send the resolved pair on, so the registry records exactly the path
           // that was just created instead of recomputing a default of its own.
-          payload = JSON.stringify({ ...draft, machineId: lensId, path: prepared.path });
+          payload = JSON.stringify({ ...draft, machineId: storeId, path: prepared.path });
         }
       } catch {
         /* not JSON: the watchtower answers with its own 400 */
       }
 
       try {
-        const upstream = await fetch(`${base}/projects`, {
+        const upstream = await storeFetch('/projects', {
           method: 'POST',
           headers: { 'content-type': 'application/json', accept: 'application/json' },
           body: payload,
@@ -2392,24 +2443,24 @@ const server = Bun.serve({
         }
         return json(
           {
-            error: 'lens_unreachable',
-            detail: `the lens answered ${upstream.status}${body ? `: ${body.slice(0, 200)}` : ''}`,
+            error: 'store_unreachable',
+            detail: `the store answered ${upstream.status}${body ? `: ${body.slice(0, 200)}` : ''}`,
           },
           502,
         );
       } catch (err) {
-        return json({ error: 'lens_unreachable', detail: lensReason(err) }, 502);
+        return json({ error: 'store_unreachable', detail: storeReason(err) }, 502);
       }
     }
 
     // PATCH /api/projects/<id> — promote a workspace-anchored project to repo
     const projectPatchMatch = /^\/api\/projects\/([A-Za-z0-9_]{1,64})$/.exec(pathname);
     if (projectPatchMatch && req.method === 'PATCH') {
-      // A named upstream, like the create: the lens's own default is loopback,
+      // A named upstream, like the create: the store's own default is loopback,
       // and this is a write.
-      const base = (process.env.WATCHTOWER_LENS_URL?.trim() ?? '').replace(/\/+$/, '');
+      const base = (process.env.WATCHTOWER_STORE_URL?.trim() ?? '').replace(/\/+$/, '');
       if (!base) {
-        return json({ error: 'lens_unreachable', detail: 'WATCHTOWER_LENS_URL is not set' }, 502);
+        return json({ error: 'store_unreachable', detail: 'WATCHTOWER_STORE_URL is not set' }, 502);
       }
       const payload = await req.text();
       // A promotion that names a repo which does not exist makes every later
@@ -2432,16 +2483,16 @@ const server = Bun.serve({
         /* not JSON: the registry answers with its own 400 */
       }
       try {
-        const upstream = await fetch(`${base}/projects/${encodeURIComponent(projectPatchMatch[1])}`, {
+        const upstream = await storeFetch(`/projects/${encodeURIComponent(projectPatchMatch[1])}`, {
           method: 'PATCH',
           headers: { 'content-type': 'application/json', accept: 'application/json' },
           body: payload,
           signal: AbortSignal.timeout(3_000),
         });
         const body = await upstream.text();
-        // A rename is one column in the lens; this cache also keeps the name as
+        // A rename is one column in the store; this cache also keeps the name as
         // a snapshot on every session of that project (so a list still reads
-        // when the lens is down). The answer — not the request — is what the
+        // when the store is down). The answer — not the request — is what the
         // snapshot is written from: a refused rename must not relabel anything.
         if (upstream.ok && /"name"/.test(body)) {
           try {
@@ -2456,26 +2507,26 @@ const server = Bun.serve({
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
         });
       } catch (err) {
-        return json({ error: 'lens_unreachable', detail: lensReason(err) }, 502);
+        return json({ error: 'store_unreachable', detail: storeReason(err) }, 502);
       }
     }
 
     // ── a project's meta rows and its spaces ─────────────────────────
     // Rows that belong to the project, so they live where the project lives: a
     // note, a link or a screenshot added on stage is the same row on prod,
-    // because both read the one lens. One route family for the three kinds —
+    // because both read the one store. One route family for the three kinds —
     // `/meta` plus `/meta/<rowId>`, and `/meta/<rowId>/data` for a picture's
     // bytes — because they are one table with a `type` on the row.
     //
     // The gateway stores nothing and interprets nothing here — except the size
     // of an upload, refused before it is forwarded rather than streamed into a
     // loopback port that will only throw it away. A space is the project's
-    // machine-and-folder rows: the lens validates the path, the machine and the
-    // single default, because the lens is what owns every other reader's answer.
+    // machine-and-folder rows: the store validates the path, the machine and the
+    // single default, because the store is what owns every other reader's answer.
     const projectPageMatch = /^\/api\/projects\/([A-Za-z0-9_]{1,64})\/(meta|workspaces)(?:\/([A-Za-z0-9_]{1,64})(\/data)?)?$/.exec(pathname);
     if (projectPageMatch) {
       const [, projectId, kind, rowId, dataPath] = projectPageMatch;
-      // The lens's own size cap is the authority (4 MB); this only stops the
+      // The store's own size cap is the authority (4 MB); this only stops the
       // gateway buffering something absurd on the way there.
       const MAX_UPLOAD = 8 * 1024 * 1024;
       let body: ArrayBuffer | undefined;
@@ -2486,7 +2537,7 @@ const server = Bun.serve({
         }
       }
       try {
-        const upstream = await lensFetch(
+        const upstream = await storeFetch(
           `/projects/${projectId}/${kind}${rowId ? `/${rowId}` : ''}${dataPath ? '/data' : ''}${url.search}`,
           {
             method: req.method,
@@ -2506,7 +2557,7 @@ const server = Bun.serve({
         if (!type.startsWith('application/json')) {
           const headers: Record<string, string> = {
             'content-type': type,
-            // An image id never changes its bytes, so the lens's long cache is
+            // An image id never changes its bytes, so the store's long cache is
             // safe to keep: a page of screenshots costs nothing on a re-poll.
             'cache-control': upstream.headers.get('cache-control') ?? 'no-store',
           };
@@ -2521,7 +2572,7 @@ const server = Bun.serve({
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
         });
       } catch (err) {
-        return json({ error: 'lens_unreachable', detail: lensReason(err) }, 502);
+        return json({ error: 'store_unreachable', detail: storeReason(err) }, 502);
       }
     }
 
@@ -2535,14 +2586,14 @@ const server = Bun.serve({
     }
 
     // ── tasks: a project's board ──────────────────────────────────────
-    // Cards live in the lens (it owns meaning); the gateway forwards the
+    // Cards live in the store (it owns meaning); the gateway forwards the
     // two reads/writes and implements the one thing watchtower cannot do: start
     // an agent, which needs hc and this process's session table.
     if (pathname === '/api/tasks' && (req.method === 'GET' || req.method === 'POST')) {
       // `project` narrows the read and `archived` picks a side of the archive
       // line (`1` = only archived, `all` = both; absent = the board's cards).
-      // Both are the lens's questions, so they are forwarded rather than
-      // interpreted here — an old lens ignores the extra param and answers the
+      // Both are the store's questions, so they are forwarded rather than
+      // interpreted here — an old store ignores the extra param and answers the
       // list it always did, which is a board with no archive page behind it.
       const params = new URLSearchParams();
       if (req.method === 'GET') {
@@ -2554,7 +2605,7 @@ const server = Bun.serve({
       const query = params.toString() ? `?${params.toString()}` : '';
       const payload = req.method === 'POST' ? await req.text() : undefined;
       try {
-        const upstream = await lensFetch(`/tasks${query}`, {
+        const upstream = await storeFetch(`/tasks${query}`, {
           method: req.method,
           headers: { 'content-type': 'application/json', accept: 'application/json' },
           body: payload,
@@ -2566,7 +2617,7 @@ const server = Bun.serve({
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
         });
       } catch (err) {
-        return json({ error: 'lens_unreachable', detail: lensReason(err) }, 502);
+        return json({ error: 'store_unreachable', detail: storeReason(err) }, 502);
       }
     }
 
@@ -2581,13 +2632,13 @@ const server = Bun.serve({
         return json({ cards: await boardFor(project ?? undefined) });
       } catch (err) {
         // A card shape this gateway does not understand is a *contract* failure,
-        // not an unreachable lens, and the two need different fixes.
-        return contractMismatchResponse(err) ?? json({ error: 'lens_unreachable', detail: lensReason(err) }, 502);
+        // not an unreachable store, and the two need different fixes.
+        return contractMismatchResponse(err) ?? json({ error: 'store_unreachable', detail: storeReason(err) }, 502);
       }
     }
 
     // A card is forwarded, not interpreted: PATCH moves or edits it, DELETE
-    // removes it (the lens refuses one a run holds — `409 task_active`, passed
+    // removes it (the store refuses one a run holds — `409 task_active`, passed
     // through unchanged so the sheet can say why).
     const taskMatch = /^\/api\/tasks\/([A-Za-z0-9_]{1,64})$/.exec(pathname);
     if (taskMatch && (req.method === 'PATCH' || req.method === 'DELETE')) {
@@ -2607,8 +2658,8 @@ const server = Bun.serve({
           card = (await boardFor()).find((c) => c.id === id);
           if (card) verdict = deleteVerdict(card.run.state);
         } catch {
-          // hc or the lens did not answer. Unknown is not "safe": the lane guard
-          // in the lens still refuses a `doing` card, so the worst case is a
+          // hc or the store did not answer. Unknown is not "safe": the lane guard
+          // in the store still refuses a `doing` card, so the worst case is a
           // refusal with a fix in it, never a deleted live run.
           verdict = 'allow';
         }
@@ -2628,12 +2679,12 @@ const server = Bun.serve({
           const closed = await closeSession(card.sessionId);
           if (closed.ok) closedSession = card.sessionId;
         }
-        // A `doing` card whose run is settled is the case the lens cannot see.
+        // A `doing` card whose run is settled is the case the store cannot see.
         if (card?.state === 'doing') query = '?runs=settled';
       }
 
       try {
-        const upstream = await lensFetch(`/tasks/${id}${query}`, {
+        const upstream = await storeFetch(`/tasks/${id}${query}`, {
           method: req.method,
           headers: { 'content-type': 'application/json', accept: 'application/json' },
           body: payload,
@@ -2655,7 +2706,7 @@ const server = Bun.serve({
         }
         return json({ ...parsed, closedSession }, upstream.status);
       } catch (err) {
-        return json({ error: 'lens_unreachable', detail: lensReason(err) }, 502);
+        return json({ error: 'store_unreachable', detail: storeReason(err) }, 502);
       }
     }
 
@@ -2669,7 +2720,7 @@ const server = Bun.serve({
       const names = await machineNames();
       const count = await (async () => {
         try {
-          const res = await lensFetch(`/tasks?project=${encodeURIComponent(nudgeMatch[1]!)}`, {
+          const res = await storeFetch(`/tasks?project=${encodeURIComponent(nudgeMatch[1]!)}`, {
             headers: { accept: 'application/json' },
             signal: AbortSignal.timeout(3_000),
           });
@@ -2760,7 +2811,7 @@ const server = Bun.serve({
     }
 
     // Queueing a start for a checkout another card holds, and taking the request
-    // back. This row is the gateway's own (`queue` in db.ts): the lens knows
+    // back. This row is the gateway's own (`queue` in db.ts): the store knows
     // nothing about cards waiting for a directory, and a card it does not know
     // about could not be started from anywhere else.
     const taskQueueMatch = /^\/api\/tasks\/([A-Za-z0-9_]{1,64})\/queue$/.exec(pathname);
@@ -2858,8 +2909,9 @@ const server = Bun.serve({
 
 console.log(`hc-watchtower gateway listening on http://${HOST}:${server.port}`);
 console.log(`  hc      ${HC_BIN}`);
-if (lensToken()) console.log('  lens    token   configured (WATCHTOWER_LENS_TOKEN)');
-void checkLensContract();
+if (storeToken()) console.log('  store    token   configured (WATCHTOWER_STORE_TOKEN)');
+await startEmbeddedStore();
+if (!storeIsEmbedded()) void checkStoreContract();
 void reconcileProjectIds();
 void probePi(null).then((pi) => {
   // Not fatal, and not a boot failure: the gateway serves everything that does

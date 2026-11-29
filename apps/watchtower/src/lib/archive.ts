@@ -1,8 +1,8 @@
 // The archive's shape, read tolerantly and in one place.
 //
-// Two surfaces read the same lens rows — the global `/archive` page and a
+// Two surfaces read the same store rows — the global `/archive` page and a
 // project's board, behind its `archived N` link — so the parsing is here rather
-// than in both components. It is deliberately forgiving: an older lens has no
+// than in both components. It is deliberately forgiving: an older store has no
 // `archivedAt` at all, and a row without one cannot be drawn as archived (there
 // is nothing to say about when it left), so the list comes back short instead of
 // throwing inside a render.
@@ -10,7 +10,7 @@
 import { usageOf, type RunUsage } from './usage';
 
 /**
- * One archived card, as the lens reports it. Only the fields a row draws.
+ * One archived card, as the store reports it. Only the fields a row draws.
  *
  * The done test is deliberately not among them: a finished card's `acceptance`
  * is what made it startable, and every archived row would repeat it ("prod is
@@ -37,7 +37,7 @@ export interface ArchivedCard {
 }
 
 /**
- * Narrow whatever the lens answered to the rows this page can draw.
+ * Narrow whatever the store answered to the rows this page can draw.
  *
  * A card without an id, a project or an archive stamp is not a row: the stamp is
  * what makes it *archived* rather than merely done, and a missing id would make
@@ -81,7 +81,7 @@ export function archiveCountIsDrawn(count: number, open: boolean): boolean {
 /**
  * How many archived rows one page holds.
  *
- * The read is whole — the lens answers every archived card for a page or a
+ * The read is whole — the store answers every archived card for a page or a
  * project in one list — and the cut is here, because both surfaces draw the
  * same rows and a page that ends at a different place would be two answers to
  * "where was that card". Thirty is a screenful a person can scan without
@@ -142,19 +142,19 @@ export interface ArchiveableCard {
   projectId: string;
   title: string;
   sessionId: string | null;
-  /** The cost record, when the board already has it from the lens. */
+  /** The cost record, when the board already has it from the store. */
   usage?: RunUsage | null;
   /** Absent on a board card the client built, where the stamp is not read. */
   updatedAt?: number;
 }
 
 /**
- * The archive row a card becomes when it is archived, before the lens answers.
+ * The archive row a card becomes when it is archived, before the store answers.
  *
  * `archivedAt` is the tap's own clock, which is what the row says (`archived
- * 2m ago`); the lens's stamp replaces it on the next read. The rest is copied so
+ * 2m ago`); the store's stamp replaces it on the next read. The rest is copied so
  * the row is not a placeholder shape: a row restored from this card belongs on
- * the board with the same title, and the lens keeps its brief and done test.
+ * the board with the same title, and the store keeps its brief and done test.
  */
 export function archivedRowOf(card: ArchiveableCard, now = Date.now()): ArchivedCard {
   return {
@@ -172,7 +172,7 @@ export function archivedRowOf(card: ArchiveableCard, now = Date.now()): Archived
  * One row added to an archive list, newest first.
  *
  * The order is the page's (`archivedAt` descending), so the optimistic row lands
- * where the lens will put it instead of jumping to the top of a list sorted the
+ * where the store will put it instead of jumping to the top of a list sorted the
  * other way when the answer arrives. Re-adding a row replaces it, so a double tap
  * cannot show one card twice.
  */
@@ -182,7 +182,7 @@ export function archivedListWith(rows: readonly ArchivedCard[], row: ArchivedCar
 }
 
 /**
- * The same list without one row — a restore, before the lens answers.
+ * The same list without one row — a restore, before the store answers.
  *
  * Returns the same array when the row is not there, so a list that did not
  * change does not re-render for a write about a row another surface already

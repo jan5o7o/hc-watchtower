@@ -2,7 +2,7 @@
 
 This is the ten-minute path from a bare Linux or macOS box to one chat session
 with a `pi` agent, on one host, with no fleet and no exposure: four binaries, a
-checkout, the lens, the gateway, the doctor, a login decision, a provider login,
+checkout, the store, the gateway, the doctor, a login decision, a provider login,
 and a session. Every command here is checked against this repo's scripts, the
 code's own defaults and `doctor.sh`, and every version is one they check.
 Placeholders are on purpose —
@@ -22,12 +22,12 @@ Two processes and two programs, and they are not interchangeable:
 | | what it is | where it runs |
 |---|---|---|
 | **the gateway** | Bun process on `127.0.0.1:5270`: API, the single-page app, the websocket, the session lifecycle | this host |
-| **the lens** | Bun process on `127.0.0.1:5281`: projects, spaces, cards, runs, its own SQLite (**the truth — back it up**) | this host, once, shared by every gateway on it |
+| **the store** | projects, spaces, cards, runs, its own SQLite (**the truth — back it up**). Loaded by the gateway in its own process; `$WATCHTOWER_DATA/store.sqlite` | nothing to run. A host with several gateways can run it as one service instead |
 | **`hc`** (herdr-core) | the only fleet backend: machines and terminals | this host, with a core running |
 | **`pi`** | the coding agent each session runs | every machine you want a session on |
 
 The gateway's own SQLite (`$WATCHTOWER_DATA/watchtower.sqlite`) is a **cache** and
-can be deleted. The lens's cannot: it is where the board lives.
+can be deleted. The store's cannot: it is where the board lives.
 
 ---
 
@@ -76,8 +76,8 @@ builds, so the build runs under bun alone; node is `pi`'s floor on every machine
 where a session runs, which is why it is reported next to `pi`.
 
 The escape hatches are the same answers as flags — `--prefix`, `--data`,
-`--port`, `--bind`, `--auth` / `--no-auth`, `--no-systemd`, `--no-lens`,
-`--lens-only`, `--gateway-only` — so the same install can be repeated from a
+`--port`, `--bind`, `--auth` / `--no-auth`, `--no-systemd`, `--no-orchestrator`,
+`--store-only`, `--gateway-only` — so the same install can be repeated from a
 script without a single prompt.
 
 When it is done it prints the URL, the one-line summary of what to do next, and
@@ -134,42 +134,42 @@ One `node_modules`, at the repo root. `bunfig.toml` pins the **hoisted** linker
 so that the commands in this repo which name `node_modules/<pkg>/bin/<entry>.js`
 keep working; the default isolated layout would break them.
 
-## 3. The lens — install it once, start it
+## 3. The store — install it once, start it
 
 Two ways, and the choice is only whether you have systemd.
 
 **On a host with systemd** (the supported shape for a service):
 
 ```bash
-./deploy/lens/install.sh      # rsync + unit + restart; idempotent
+./deploy/store/install.sh      # rsync + unit + restart; idempotent
 ```
 
-It writes `/etc/systemd/system/watchtower-lens.service`, keeps
+It writes `/etc/systemd/system/@watchtower/store.service`, keeps
 `<prefix>/data/watchtower.sqlite` untouched on every rerun, and starts the unit.
-`PREFIX` defaults to `~/.local/share/hc-watchtower-lens`.
+`PREFIX` defaults to `~/.local/share/hc-@watchtower/store`.
 
 **By hand** (macOS, a container, or a first look):
 
 ```bash
-bun run serve:lens            # a foreground process on 127.0.0.1:5281
+bun run serve:store            # the board on its own, 127.0.0.1:5281 (several gateways)
 ```
 
 Run by hand, the database is `./data/watchtower.sqlite` relative to
-`apps/watchtower-lens` unless `WATCHTOWER_LENS_DB` says otherwise. Either way the
+`packages/store` unless `WATCHTOWER_STORE_DB` says otherwise. Either way the
 boot line names the file it opened:
 
 ```
-watchtower-lens listening on http://127.0.0.1:5281/ (db ./data/watchtower.sqlite) — loopback only, no token
+  store    embedded at …/data/store.sqlite
 ```
 
-Check it, because a gateway without a lens still starts and every project route
-answers `502 lens_unreachable`:
+Check it, because a gateway without a store still starts and every project route
+answers `502 store_unreachable`:
 
 ```bash
 curl -s http://127.0.0.1:5281/health
 ```
 
-The answer carries `"contract":4`. That number is the gateway↔lens contract, and
+The answer carries `"contract":4`. That number is the gateway↔store contract, and
 the gateway compares it at boot.
 
 ## 4. Build and serve the gateway
@@ -183,7 +183,7 @@ bun run serve                 # http://127.0.0.1:5270
 restart — while a `server/**` change is a restart.
 
 Then read the health route, which is the one route that answers without `hc` or
-the lens being reachable:
+the store being reachable:
 
 ```bash
 curl -s http://127.0.0.1:5270/api/health
@@ -211,7 +211,7 @@ hc-watchtower gateway listening on http://127.0.0.1:5270
   static  …/apps/watchtower/dist/client
   auth    DISABLED — set BASIC_AUTH_USER/BASIC_AUTH_PASS before exposing this
   pi      /home/you/.local/bin/pi
-  lens    contract 4
+  store    contract 4
 ```
 
 ## 5. Run the doctor
@@ -223,7 +223,7 @@ hc-watchtower gateway listening on http://127.0.0.1:5270
 Eight checks in the order that names the fault: the tools and their versions,
 `hc` and its own machine list, **the gateway's separate ssh link per machine**,
 `python3`, `pi` in the machine's login shell, this process (bind, data dir), the
-lens, and the port. Every `✗` carries the command that fixes it.
+store, and the port. Every `✗` carries the command that fixes it.
 
 ```bash
 ./doctor.sh --verbose                   # print what each check ran
@@ -314,7 +314,7 @@ The create lands in the session's own page, `/sessions/<id>`, with four tabs:
 |---|---|
 | `bun run serve` exits immediately | a non-loopback `HOST` with no credential. Set both, or bind `127.0.0.1` |
 | the page says `dist/` has not been built | nothing was built: `bun run build` |
-| every project route answers `502 lens_unreachable` | the lens is not running, or not on :5281 |
+| every project route answers `502 store_unreachable` | `WATCHTOWER_STORE=standalone`, and the store service is not up |
 | `/api/health` `hc.ok: false` | the core is not running, or `HC_BIN` points somewhere else |
 | session create fails `spawn_failed` | `pi` is absent on that machine, or the cwd does not exist there |
 | `pi.reason: "broken"` | pi is there and its node is not on the login PATH |

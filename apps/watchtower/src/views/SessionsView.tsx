@@ -1347,7 +1347,7 @@ export default function SessionsView() {
         ) : (
           <>
             {/* Project sessions first: they are the ones the reader came from
-                the lens for, and the folder they belong to is the group. */}
+                the store for, and the folder they belong to is the group. */}
             {projectGroups.length > 0 && (
               <div className="min-w-0">
                 <h3 className="mb-2 text-xs text-muted-foreground">Projects</h3>

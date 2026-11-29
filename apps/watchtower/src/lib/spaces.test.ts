@@ -18,12 +18,12 @@ const space = (id: string, extra: Partial<SpaceLike> = {}): SpaceLike & { id: st
 });
 
 describe('defaultSpace', () => {
-  it('takes the space the lens marked, wherever it sits in the list', () => {
+  it('takes the space the store marked, wherever it sits in the list', () => {
     const spaces = [space('old', { createdAt: 300 }), space('marked', { isDefault: true }), space('new', { createdAt: 900 })];
     expect(defaultSpace(spaces)?.id).toBe('marked');
   });
 
-  it('falls back to the newest when nothing is marked (an older lens)', () => {
+  it('falls back to the newest when nothing is marked (an older store)', () => {
     // The marker is additive on the contract: a read that predates it must read
     // as "not marked", and the newest space is what was always preferred.
     const spaces = [space('a', { createdAt: 10 }), space('b', { createdAt: 30 }), space('c', { createdAt: 20 })];
@@ -40,7 +40,7 @@ describe('defaultSpace', () => {
 });
 
 describe('relatedSpaces', () => {
-  it('is everything but the default, in the lens order', () => {
+  it('is everything but the default, in the store order', () => {
     const spaces = [space('a', { isDefault: true }), space('b'), space('c')];
     expect(relatedSpaces(spaces).map((entry) => entry.id)).toEqual(['b', 'c']);
   });
@@ -78,13 +78,13 @@ describe('spacePathClash', () => {
     expect(spacePathClash('~/projects/bar', spaces)).toBeNull();
   });
 
-  it('calls a parent and a child a clash the lens would refuse', () => {
+  it('calls a parent and a child a clash the store would refuse', () => {
     expect(spacePathClash('~/projects', spaces)).toBe('contains');
     expect(spacePathClash('~/projects/foo/sub', spaces)).toBe('inside');
   });
 
   it('does not compare a `~` path with an absolute one', () => {
-    // The lens expands `~` against its own HOME; without that HOME the honest
+    // The store expands `~` against its own HOME; without that HOME the honest
     // answer is "cannot tell", which under-reports and never invents a conflict.
     expect(spacePathClash('/home/you/projects/foo', spaces)).toBeNull();
     expect(spacePathClash('~/projects/foo', [space('b', { path: '/home/you/projects/foo' })])).toBeNull();
@@ -92,7 +92,7 @@ describe('spacePathClash', () => {
 });
 
 describe('spacePathForbidden', () => {
-  it('refuses build output and temp directories, as the lens does', () => {
+  it('refuses build output and temp directories, as the store does', () => {
     // `node_modules` is a real directory under every checkout, so a listing of
     // `~/projects` is full of them — offering one is offering a refusal.
     expect(spacePathForbidden('~/projects/rice-games/node_modules')).toBeTruthy();
@@ -130,7 +130,7 @@ describe('spacePathSeeds', () => {
     ]);
   });
 
-  it('does not offer a `~` path again — the lens holds that address already', () => {
+  it('does not offer a `~` path again — the store holds that address already', () => {
     // The address is the path, not the pair: `validateSpacePath` compares against
     // every space it has, so the same `~/…` string on a second machine is refused.
     const rows = seeds({ spaces: [space('ios', { machineId: 'mac', path: '~/projects/the-app-ios' })], labelFor: label });
@@ -156,7 +156,7 @@ describe('spacePathSeeds', () => {
   });
 
   it('never offers a folder that is already a space', () => {
-    // The lens refuses it, so offering it would be offering a form that cannot
+    // The store refuses it, so offering it would be offering a form that cannot
     // be submitted.
     const rows = seeds({ spaces: [space('taken', { machineId: 'mac', path: '~/projects/the-app' })] });
     expect(rows).toEqual([]);

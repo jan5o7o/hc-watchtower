@@ -27,7 +27,7 @@
   const rowCount = () => section()?.querySelectorAll('ul > li').length ?? 0;
 
   // Rows live in the tab that holds them, and which tab that is depends on the
-  // lens: this instance's active tab is empty while stale holds the projects.
+  // store: this instance's active tab is empty while stale holds the projects.
   // The check is about a row's badge, not about which bucket is open, so it
   // opens the first tab that has a row before measuring anything.
   if (rowCount() === 0) {

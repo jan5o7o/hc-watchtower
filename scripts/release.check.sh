@@ -29,15 +29,19 @@ pass() { printf 'release.check: %s\n' "$*"; }
 
 mkdir -p "$PREFIX"
 
-# A flat release: dist/client (TanStack Start), server/, package.json.
+# A flat release: dist/client (TanStack Start), server/, store/, tsconfig.json,
+# package.json. The last two are what let the gateway import the board in-process.
 mk_release() {
   local dir=$1 hash=$2
-  mkdir -p "$dir/dist/client/assets" "$dir/server"
+  mkdir -p "$dir/dist/client/assets" "$dir/server" "$dir/store/src"
   printf '<!doctype html><title>%s</title><script type="module" src="/assets/chunk-%s.js"></script>\n' \
     "$hash" "$hash" >"$dir/dist/client/index.html"
   printf 'export const build = %s;\n' "$hash" >"$dir/dist/client/assets/chunk-$hash.js"
   printf '{"name":"watchtower","version":"0.0.0"}\n' >"$dir/package.json"
   printf '// server for %s\n' "$hash" >"$dir/server/main.ts"
+  printf '// the board, for %s\n' "$hash" >"$dir/store/src/api.ts"
+  printf '{"compilerOptions":{"baseUrl":".","paths":{"@watchtower/store":["store/src/api.ts"]}}}\n' \
+    >"$dir/tsconfig.json"
 }
 
 mk_release "$TMP/a" aaaa

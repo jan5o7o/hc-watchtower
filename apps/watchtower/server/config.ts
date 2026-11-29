@@ -56,24 +56,45 @@ export function isLoopbackHost(host: string): boolean {
 export const ALLOW_INSECURE_BIND = process.env.WATCHTOWER_ALLOW_INSECURE_BIND?.trim() === '1';
 
 /**
- * The lens's shared secret, when the lens is not on this host.
+ * The store's shared secret, when the store is not on this host.
  *
- * Both sides read this one variable: the lens refuses to bind a non-loopback
- * address without it, and `lensFetch` attaches it to every request. Unset means
+ * Both sides read this one variable: the store refuses to bind a non-loopback
+ * address without it, and `storeFetch` attaches it to every request. Unset means
  * "loopback, no credential", which is the single-host model.
  */
-export function lensToken(): string | null {
-  return process.env.WATCHTOWER_LENS_TOKEN?.trim() || null;
+export function storeToken(): string | null {
+  return process.env.WATCHTOWER_STORE_TOKEN?.trim() || null;
 }
 
 /**
- * The lens's base URL (projects, workspaces, cards, runs).
+ * The store's base URL (projects, workspaces, cards, runs).
  *
  * Read per request, not at boot: it is optional, and an unset value must not be
- * a boot-time decision (dev runs without one and reads a loopback lens).
+ * a boot-time decision (dev runs without one and reads a loopback store).
  */
-export function lensBase(): string {
-  return (process.env.WATCHTOWER_LENS_URL?.trim() || 'http://127.0.0.1:5281').replace(/\/+$/, '');
+/**
+ * Where the board lives: in this process, or in the service beside it.
+ *
+ * `embedded` is the default and the shape this repo ships: the gateway loads the
+ * store's handler and calls it, so the board costs no port, no unit and no
+ * second process. `standalone` is the shape a host with more than one gateway
+ * needs — a prod instance and a stage instance share one board by sharing one
+ * store — and it is what every version before this one ran.
+ */
+export const STORE_MODE: 'embedded' | 'standalone' =
+  process.env.WATCHTOWER_STORE?.trim() === 'standalone' ? 'standalone' : 'embedded';
+
+/**
+ * The store's database, when the store is embedded.
+ *
+ * Under `WATCHTOWER_DATA` so an instance is still one directory; `WATCHTOWER_STORE_DB`
+ * still wins for anyone who keeps the file elsewhere. Only read in embedded mode —
+ * a standalone store reads the path from its own environment.
+ */
+export const STORE_DB = process.env.WATCHTOWER_STORE_DB?.trim() || join(DATA_DIR, 'store.sqlite');
+
+export function storeBase(): string {
+  return (process.env.WATCHTOWER_STORE_URL?.trim() || 'http://127.0.0.1:5281').replace(/\/+$/, '');
 }
 
 /**
@@ -143,14 +164,14 @@ export interface MachineSeed {
    */
   hc?: string | null;
   /**
-   * This machine's id in the lens (`vps`, `machine-a`), so a project can find its
+   * This machine's id in the store (`vps`, `machine-a`), so a project can find its
    * sessions.
    *
-   * `null` is a real answer — the machine is a gateway host, not a lens one — but
+   * `null` is a real answer — the machine is a gateway host, not a store one — but
    * an *absent* key is not: it means a registry written before the rename, and
    * that is warned about at boot rather than joined by some other name.
    */
-  lens_id?: string | null;
+  store_id?: string | null;
   session: string | null;
   notes: string | null;
 }
@@ -170,7 +191,7 @@ export function localMachine(hostLabel: string = hostname()): MachineSeed {
     target: null,
     host_kind: 'hc',
     hc: null, // the core's own machine: terminals are `t7`, no prefix
-    lens_id: null,
+    store_id: null,
     session: null,
     notes: null,
   };
@@ -191,23 +212,31 @@ export function localMachine(hostLabel: string = hostname()): MachineSeed {
  * machine from the file leaves its row behind. Delete the row (or the database)
  * to drop one.
  *
- * Rows are normalised on the way in: `lens_id` is the only key this file reads
- * for a machine's id in the lens, and there is no fallback. A registry written
- * under an older key therefore yields no lens id at all — a boot line naming the
+ * Rows are normalised on the way in: `store_id` is the only key this file reads
+ * for a machine's id in the store, and there is no fallback. A registry written
+ * under an older key therefore yields no store id at all — a boot line naming the
  * machines concerned, not a machine a project is silently placed on under a
  * second name. The fix is one key in one file per host.
  */
 function normaliseSeeds(rows: unknown[], source: string): MachineSeed[] {
   const seeds = rows.map((raw) => {
     const row = (raw ?? {}) as Record<string, unknown>;
-    const lensId = typeof row.lens_id === 'string' && row.lens_id.trim() ? row.lens_id.trim() : null;
-    return { ...(row as unknown as MachineSeed), lens_id: lensId };
+    // `lens_id` is what this key was called before the module was renamed. A registry
+    // written then still has it, and dropping it would silently unplace every machine,
+    // so it is read as an alias and named in a warning once.
+    const renamed = typeof row.lens_id === 'string' && row.lens_id.trim() ? row.lens_id.trim() : null;
+    const declared = typeof row.store_id === 'string' && row.store_id.trim() ? row.store_id.trim() : null;
+    if (renamed && !declared) {
+      console.warn(`  machines  ${source} uses the old key \`lens_id\` — rename it to \`store_id\``);
+    }
+    const storeId = declared ?? renamed;
+    return { ...(row as unknown as MachineSeed), store_id: storeId };
   });
-  const missing = seeds.filter((seed) => !seed.lens_id).map((seed) => seed.id);
+  const missing = seeds.filter((seed) => !seed.store_id).map((seed) => seed.id);
   if (missing.length > 0) {
     console.warn(
-      `  machines  ${source} sets no lens_id for ${missing.join(', ')} — projects cannot be placed on those; ` +
-        'the registry key is `lens_id`',
+      `  machines  ${source} sets no store_id for ${missing.join(', ')} — projects cannot be placed on those; ` +
+        'the registry key is `store_id`',
     );
   }
   return seeds;

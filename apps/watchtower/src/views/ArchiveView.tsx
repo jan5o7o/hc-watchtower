@@ -2,14 +2,14 @@
 //
 // A card in `done` is still the unit of finished work — it is where a person
 // reads what was done, what proved it and which session did it — so archiving is
-// a flag on the card, never a delete. The lens sweeps a day after the card moved
+// a flag on the card, never a delete. The store sweeps a day after the card moved
 // into `done` (it owns the one clock, see `archiveStaleTasks`), and this page is
 // the other side of that line: newest first, by project, with the one action
 // that belongs here — put it back on the board.
 //
 // Restoring is a PATCH of one boolean, not a re-create: the brief, the done test
 // and the session id were never removed, so a restored card returns to the lane
-// it left, exactly as it was. The lens counts the restore as a touch, which is
+// it left, exactly as it was. The store counts the restore as a touch, which is
 // what gives it a fresh day in `done` instead of archiving it again on the next
 // sweep.
 //
@@ -92,7 +92,7 @@ export default function ArchiveView() {
           onClick={() => void archived.refetch()}
           disabled={archived.isFetching}
           aria-label="refresh the archive"
-          title="read the lens again"
+          title="read the store again"
           className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
         >
           <RefreshCw className={cn('h-3.5 w-3.5', archived.isFetching && 'animate-spin')} />
@@ -127,7 +127,7 @@ export default function ArchiveView() {
         <ArchiveList
           cards={rows}
           projectNames={projectName}
-          note="Cards archive themselves a day after they reach done, in the lens — this page only reads them, and a restore is the one write it makes."
+          note="Cards archive themselves a day after they reach done, in the store — this page only reads them, and a restore is the one write it makes."
         />
       ) : null}
     </section>

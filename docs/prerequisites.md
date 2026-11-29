@@ -31,7 +31,7 @@ Nothing else. No Docker, no database server, no message queue, no reverse proxy
 
 Linux or macOS. It is **two processes** and they are small:
 
-| | gateway | lens |
+| | gateway | store |
 |---|---|---|
 | runtime | Bun (1.4.5 in CI) | Bun |
 | build | `bun check` + `bun vite` — no node | — |
@@ -42,7 +42,7 @@ Linux or macOS. It is **two processes** and they are small:
 | ports | one, `5270` by default | `5281`, loopback only |
 
 Two processes on one host is the normal install. A second gateway (stage + prod)
-is fine and common; a second *lens* is not — see
+is fine and common; a second *store* is not — see
 [`deployment.md`](./deployment.md).
 
 **No systemd?** Fine — `./install.sh --no-systemd` prints the line that runs it.
@@ -96,9 +96,9 @@ and a bash-dialect answer has no nvm in it.
 
 Three details that are prerequisites in practice, not just advice:
 
-- **the lens stays on loopback.** It has no authentication of its own; it is
+- **the store stays on loopback.** It has no authentication of its own; it is
   trusted because of where it is. A non-loopback bind refuses to start without
-  `WATCHTOWER_LENS_TOKEN`, on both processes.
+  `WATCHTOWER_STORE_TOKEN`, on both processes.
 - **`localhost` must resolve the same way for the build.** A host where `localhost`
   is IPv6-first makes `bun run build` fail in the prerender step. Rare, but it is
   a prerequisite question, not a bug.

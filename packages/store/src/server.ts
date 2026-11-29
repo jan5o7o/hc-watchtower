@@ -37,7 +37,7 @@ export interface ApiOptions {
   tokenMatches?: (presented: string | null, expected: string | null) => boolean;
 }
 
-const SERVICE = "watchtower-lens";
+const SERVICE = "@watchtower/store";
 
 // Every response carries both: JSON is the only representation, and a cached
 // fleet is a lie about what is running right now.
@@ -1067,7 +1067,11 @@ export function createApi(
       }
       const found = registry.getMetaData(projectId, metaId);
       if (!found) return json({ error: "not_found", meta: metaId }, 404);
-      return new Response(req.method === "HEAD" ? null : found.data, {
+      // `bun:sqlite` hands back a Uint8Array whose buffer it types as ArrayBufferLike,
+      // and `Response` takes BufferSource. It is the same bytes either way — this is a
+      // widening for the checker, not a copy and not a behaviour change.
+      const body = req.method === "HEAD" ? null : (found.data as unknown as Uint8Array<ArrayBuffer>);
+      return new Response(body, {
         status: 200,
         headers: {
           "content-type": found.meta.mime ?? "application/octet-stream",
@@ -1140,7 +1144,7 @@ export function createApi(
       const header = req.headers.get("authorization") ?? "";
       const presented = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : null;
       if (!tokenMatches(presented, expectedToken)) {
-        return json({ error: "unauthorized", detail: "this lens requires WATCHTOWER_LENS_TOKEN" }, 401);
+        return json({ error: "unauthorized", detail: "this store requires WATCHTOWER_STORE_TOKEN" }, 401);
       }
     }
 

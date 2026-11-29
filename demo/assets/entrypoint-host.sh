@@ -1,12 +1,12 @@
 #!/bin/bash
-# Entrypoint for the demo's host container — the machine the gateway and the lens
+# Entrypoint for the demo's host container — the machine the gateway and the store
 # run on. In order:
 #
 #   1. localhost → 127.0.0.1 (docker's ::1 line breaks the app's own probes);
 #   2. the throwaway ssh identity, at the mode ssh insists on;
 #   3. `hc machine add machine-a` — the *core's* link, which is separate from the
 #      gateway's ssh path and is what makes a terminal exist at all;
-#   4. the lens in the background, then the gateway (exec'd, so it is pid 1's job).
+#   4. the store in the background, then the gateway (exec'd, so it is pid 1's job).
 #
 # No machines.json is written here. A fresh volume means "this host and nothing
 # else" — the gateway's own rule for a single machine — and machine-a is
@@ -23,7 +23,7 @@ if awk '$1 == "::1" && $2 == "localhost" { found = 1 } END { exit !found }' /etc
   echo "demo host: localhost is 127.0.0.1 (dropped it from the ::1 line)"
 fi
 
-mkdir -p /data/watchtower /data/lens /root/.ssh
+mkdir -p /data/watchtower /data/store /root/.ssh
 chmod 700 /root/.ssh
 
 if [[ -f /keys/id_ed25519 ]]; then
@@ -52,7 +52,7 @@ if ! hc machine ls 2>/dev/null | grep -q 'machine-a'; then
   done
 fi
 
-# ── the SPA, then the lens, then the gateway ───────────────────────────────
+# ── the SPA, then the store, then the gateway ───────────────────────────────
 # Built here rather than in the image: the build prerenders the shell by starting
 # `vite preview` on `localhost` and fetching it, which needs the /etc/hosts fix
 # above — and /etc/hosts is read-only during a docker build.
@@ -61,12 +61,12 @@ if [[ ! -f /app/apps/watchtower/dist/client/index.html ]]; then
   (cd /app && bun run build) || { echo "error: the build failed" >&2; exit 1; }
 fi
 
-# ── the lens, then the gateway ─────────────────────────────────────────────
-echo "demo host: starting the lens on 127.0.0.1:5281 (db /data/lens/watchtower.sqlite)"
-# The lens through the repo's own script (`bun --cwd=apps/watchtower-lens run
+# ── the store, then the gateway ─────────────────────────────────────────────
+echo "demo host: starting the store on 127.0.0.1:5281 (db /data/store/watchtower.sqlite)"
+# The store through the repo's own script (`bun --cwd=packages/store run
 # start`), not a hand-built argv: the flag takes `=`, and a wrong spelling here
 # prints bun's help and leaves nothing listening.
-(cd /app && bun run serve:lens) &
+(cd /app && bun run serve:store) &
 
 for _ in $(seq 1 40); do
   curl -fsS --max-time 2 http://127.0.0.1:5281/health >/dev/null 2>&1 && break

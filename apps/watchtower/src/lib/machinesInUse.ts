@@ -17,13 +17,13 @@ export function machinesInUse(
   ranked: readonly string[],
   workspaces: ReadonlyArray<{ machineId: string }>,
   sessionMachineIds: Iterable<string>,
-  gatewayIdFor: (lensId: string) => string | undefined,
+  gatewayIdFor: (storeId: string) => string | undefined,
 ): string[] {
   const placed = new Set(workspaces.map((workspace) => workspace.machineId));
   const used = new Set(sessionMachineIds);
-  return ranked.filter((lensId) => {
-    if (placed.has(lensId)) return true;
-    const gatewayId = gatewayIdFor(lensId);
+  return ranked.filter((storeId) => {
+    if (placed.has(storeId)) return true;
+    const gatewayId = gatewayIdFor(storeId);
     return gatewayId !== undefined && used.has(gatewayId);
   });
 }
@@ -39,7 +39,7 @@ export function machinesInUse(
  *
  * A preferred machine is kept only while it is ranked — one the policy now
  * forbids (or that lost a required tag) cannot be where work starts, so listing
- * it would be a claim the lens would refuse. A placed machine is kept even when
+ * it would be a claim the store would refuse. A placed machine is kept even when
  * it is no longer eligible: the project really is on that disk, and the
  * placement card below is where "and it may not go there any more" is said.
  *
@@ -53,9 +53,9 @@ export function machinesOnRecord(
 ): string[] {
   const placed = new Set(workspaces.map((workspace) => workspace.machineId));
   const preferred = new Set(prefer);
-  const on = ranked.filter((lensId) => placed.has(lensId) || preferred.has(lensId));
-  for (const lensId of placed) {
-    if (!on.includes(lensId)) on.push(lensId);
+  const on = ranked.filter((storeId) => placed.has(storeId) || preferred.has(storeId));
+  for (const storeId of placed) {
+    if (!on.includes(storeId)) on.push(storeId);
   }
   return on;
 }

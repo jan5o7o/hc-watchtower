@@ -14,7 +14,7 @@
 //   2. the cache row — what every reader here has right now.
 //
 // No third write. A board id that changes here is *this gateway's* join key; the
-// lens's own machine row is not re-pointed by this route (the lens refuses to
+// store's own machine row is not re-pointed by this route (the store refuses to
 // re-point one id, because work is placed by it), so moving a machine on the
 // board remains a board-side decision. What this fixes is the typo: the id the
 // gateway sends when it places work.
@@ -34,14 +34,14 @@ export interface ExistingRow {
   id: string;
   label: string;
   hc_name: string | null;
-  lens_id: string | null;
+  store_id: string | null;
 }
 
 export interface EditPlan {
   /** The updated file row, every key it already had preserved. */
   row: Record<string, unknown>;
   target: string | null;
-  lensId: string | null;
+  storeId: string | null;
 }
 
 export type PlanResult =
@@ -62,10 +62,10 @@ function rowId(row: unknown): string | null {
   return typeof id === 'string' && id.trim() ? id.trim() : null;
 }
 
-function rowLensId(row: unknown): string | null {
+function rowStoreId(row: unknown): string | null {
   if (typeof row !== 'object' || row === null) return null;
-  const lensId = (row as Record<string, unknown>).lens_id;
-  return typeof lensId === 'string' && lensId.trim() ? lensId.trim() : null;
+  const storeId = (row as Record<string, unknown>).store_id;
+  return typeof storeId === 'string' && storeId.trim() ? storeId.trim() : null;
 }
 
 /** The board's own rule for a machine id — the same one registration checks. */
@@ -105,24 +105,24 @@ export function planMachineEdit(args: {
   const row = { ...(original as Record<string, unknown>) };
 
   const hasTarget = 'target' in body;
-  const hasLensId = 'lensId' in body || 'lens_id' in body;
+  const hasStoreId = 'storeId' in body || 'store_id' in body;
   const unknownKeys = Object.keys(body).filter(
-    (key) => key !== 'target' && key !== 'lensId' && key !== 'lens_id',
+    (key) => key !== 'target' && key !== 'storeId' && key !== 'store_id',
   );
   if (unknownKeys.length > 0) {
     return {
       ok: false,
       status: 400,
       error: 'unknown_field',
-      detail: `"${unknownKeys[0]}" is not editable here — this route edits "target" and "lensId"`,
+      detail: `"${unknownKeys[0]}" is not editable here — this route edits "target" and "storeId"`,
     };
   }
-  if (!hasTarget && !hasLensId) {
+  if (!hasTarget && !hasStoreId) {
     return {
       ok: false,
       status: 400,
       error: 'nothing_to_edit',
-      detail: 'send "target" and/or "lensId" — those are the two fields this route edits',
+      detail: 'send "target" and/or "storeId" — those are the two fields this route edits',
     };
   }
 
@@ -138,32 +138,32 @@ export function planMachineEdit(args: {
     }
   }
 
-  let lensId: string | null = rowLensId(row);
-  if (hasLensId) {
-    const raw = 'lensId' in body ? body.lensId : body.lens_id;
-    lensId = raw === null || raw === '' ? null : printable(raw, 64);
-    if (raw !== null && raw !== '' && !lensId) {
+  let storeId: string | null = rowStoreId(row);
+  if (hasStoreId) {
+    const raw = 'storeId' in body ? body.storeId : body.store_id;
+    storeId = raw === null || raw === '' ? null : printable(raw, 64);
+    if (raw !== null && raw !== '' && !storeId) {
       return {
         ok: false,
         status: 400,
-        error: 'invalid_lens_id',
+        error: 'invalid_store_id',
         detail: 'a board machine id is 1-64 printable characters',
       };
     }
-    if (lensId !== null && !BOARD_ID.test(lensId)) {
+    if (storeId !== null && !BOARD_ID.test(storeId)) {
       return {
         ok: false,
         status: 400,
-        error: 'invalid_lens_id',
+        error: 'invalid_store_id',
         detail: 'a board machine id is 1-64 characters of a-z, A-Z, 0-9, _ or -, starting with a letter or a digit',
       };
     }
     // A board id names a machine on the board; two of this gateway's rows
     // holding one id would place work on whichever reader won.
-    if (lensId !== null) {
+    if (storeId !== null) {
       const holder =
-        fileRows.find((other) => rowId(other) !== id && rowLensId(other) === lensId) ??
-        rows.find((other) => other.id !== id && other.lens_id === lensId);
+        fileRows.find((other) => rowId(other) !== id && rowStoreId(other) === storeId) ??
+        rows.find((other) => other.id !== id && other.store_id === storeId);
       if (holder) {
         const label = (typeof holder === 'object' && holder !== null && 'label' in holder
           ? String((holder as { label?: unknown }).label ?? '')
@@ -171,16 +171,16 @@ export function planMachineEdit(args: {
         return {
           ok: false,
           status: 409,
-          error: 'lens_id_taken',
-          detail: `board machine id "${lensId}" is already used by ${label}`,
+          error: 'store_id_taken',
+          detail: `board machine id "${storeId}" is already used by ${label}`,
         };
       }
     }
   }
 
   row.target = target;
-  row.lens_id = lensId;
-  return { ok: true, plan: { row, target, lensId } };
+  row.store_id = storeId;
+  return { ok: true, plan: { row, target, storeId } };
 }
 
 /**
@@ -246,14 +246,14 @@ export async function editMachine(id: string, input: unknown): Promise<Outcome> 
       id: machine.id,
       label: machine.label,
       hc_name: machine.hc_name,
-      lens_id: machine.watchtower_id,
+      store_id: machine.watchtower_id,
     })),
     registryPath: source.path,
   });
   if (!planned.ok) {
     return { status: planned.status, body: { error: planned.error, detail: planned.detail } };
   }
-  const { row, target, lensId } = planned.plan;
+  const { row, target, storeId } = planned.plan;
 
   const rows = fileRows.map((candidate) => (rowId(candidate) === id ? row : candidate));
   const tmp = `${source.path}.${process.pid}.tmp`;
@@ -280,7 +280,7 @@ export async function editMachine(id: string, input: unknown): Promise<Outcome> 
     target,
     host_kind: row.host_kind === 'offline' ? 'offline' : 'hc',
     hc: typeof row.hc === 'string' && row.hc.trim() ? row.hc.trim() : null,
-    lens_id: lensId,
+    store_id: storeId,
     session: typeof row.session === 'string' ? row.session : null,
     notes: typeof row.notes === 'string' ? row.notes : null,
   };
@@ -308,7 +308,7 @@ export async function editMachine(id: string, input: unknown): Promise<Outcome> 
     status: 200,
     body: {
       ok: true,
-      machine: { id, label: seed.label, target, hc_name: seed.hc ?? null, lens_id: lensId },
+      machine: { id, label: seed.label, target, hc_name: seed.hc ?? null, store_id: storeId },
       registry: { path: source.path },
     },
   };

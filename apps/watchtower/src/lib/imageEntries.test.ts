@@ -1,6 +1,6 @@
 // The images card's read rule: pictures become *entries*.
 //
-// The lens keeps an entry's note as a `group` row and each picture points at it
+// The store keeps an entry's note as a `group` row and each picture points at it
 // with `groupId` (schema v12). This is the shape the card draws, and it is pure
 // so the three cases that decide what a person sees — a described set, a lone
 // screenshot, a picture whose entry is gone — are pinned without a DOM.
@@ -88,9 +88,9 @@ describe('a project’s images, read as entries', () => {
     expect(entries[0]!.images.map((row) => row.id)).toEqual(['img_first', 'img_second']);
   });
 
-  it('caps an entry’s note where the lens does', () => {
+  it('caps an entry’s note where the store does', () => {
     // The client copy exists because the gateway ships no `src/`; the number has
-    // to be the lens's `MAX_GROUP_NOTE` or a typed description is refused by a
+    // to be the store's `MAX_GROUP_NOTE` or a typed description is refused by a
     // field that said it was allowed.
     expect(IMAGE_NOTE_MAX).toBe(2000);
   });

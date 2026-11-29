@@ -14,7 +14,7 @@ const gatewayIds = new Map([
   ['machine-b', 'machine-b'],
   ['zflip', 'zflip'],
 ]);
-const gatewayIdFor = (lensId: string) => gatewayIds.get(lensId);
+const gatewayIdFor = (storeId: string) => gatewayIds.get(storeId);
 
 describe('machinesInUse', () => {
   test('a project with nothing placed has no machines to show under its name', () => {

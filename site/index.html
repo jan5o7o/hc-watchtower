@@ -176,7 +176,7 @@
       <section id="demo">
         <h2>the 60-second look</h2>
         <p class="kicker">
-          Two containers: the gateway and the lens, a real <code>hc</code> core, and a real machine
+          Two containers: the gateway and the store, a real <code>hc</code> core, and a real machine
           with sshd, python3, git, node and pi. Docker and <code>ssh-keygen</code> are the only
           things you need — bun, <code>hc</code> and pi are installed inside. It copies no
           credential unless you tell it to.
@@ -244,12 +244,12 @@ bun install
             </p>
           </div>
           <div class="card">
-            <h4>The lens is the truth</h4>
+            <h4>The store is the truth</h4>
             <p>
               Two processes: a <strong>gateway</strong> (Bun, the API and this UI) and a
-              <strong>lens</strong> (the board, its own SQLite). Projects, spaces, cards, runs: one
+              <strong>store</strong> (the board, its own SQLite). Projects, spaces, cards, runs: one
               SQLite file, loopback only, never proxied. The gateway's own database is a cache and
-              can be deleted. Back up the lens.
+              can be deleted. Back up the store.
             </p>
           </div>
           <div class="card">

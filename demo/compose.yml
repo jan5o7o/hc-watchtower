@@ -4,8 +4,8 @@
 #   ./demo/demo.sh down   # containers, the demo volume, and anything it copied of yours
 #
 # THIS IS A DEMO. It is not the install. A real watchtower is `./install.sh` on a
-# machine you own, with a real hc core, real machines and a real lens
-# (docs/getting-started.md). What this does is put the gateway, the lens, a core
+# machine you own, with a real hc core, real machines and a real store
+# (docs/getting-started.md). What this does is put the gateway, the store, a core
 # and one machine you can run cards on into two containers, so you can click the
 # thing in a browser without installing bun, node, hc or pi first.
 #
@@ -32,9 +32,9 @@ services:
       # Everything this instance owns, on a volume `down -v` deletes.
       WATCHTOWER_DATA: /data/watchtower
       WATCHTOWER_MACHINES: /data/watchtower/machines.json
-      WATCHTOWER_LENS_URL: http://127.0.0.1:5281
-      WATCHTOWER_LENS_PORT: "5281"
-      WATCHTOWER_LENS_DB: /data/lens/watchtower.sqlite
+      WATCHTOWER_STORE_URL: http://127.0.0.1:5281
+      WATCHTOWER_STORE_PORT: "5281"
+      WATCHTOWER_STORE_DB: /data/store/watchtower.sqlite
       PORT: "5270"
       # Bind the container's own interfaces: docker publishes 15270 on this
       # host's loopback by forwarding to eth0, so a gateway on 127.0.0.1 inside

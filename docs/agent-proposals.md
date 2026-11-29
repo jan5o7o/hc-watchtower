@@ -63,13 +63,13 @@ exists to make visible.
 2. Each proposal is **claimed** in the gateway's own `proposal` table, keyed
    `(session, turn, index)`. The insert is the lock: two board reads, or a read and
    the tick, cannot both create the same card.
-3. The card is posted to the lens (`POST /tasks`) with `state: backlog` and
-   `proposedBy: <session id>`. A refusal from the lens releases the claim, so the
+3. The card is posted to the store (`POST /tasks`) with `state: backlog` and
+   `proposedBy: <session id>`. A refusal from the store releases the claim, so the
    next read retries instead of losing the request.
 4. The card appears in **backlog** with a `proposed` mark that opens the session
    that asked. Nothing runs.
 
-The gateway is the writer, always. The lens stays the single writer of the board
+The gateway is the writer, always. The store stays the single writer of the board
 and the only thing that decides what a card is; the agent's contribution is a
 sentence and its session id.
 
@@ -89,7 +89,7 @@ sentence and its session id.
 - **A session with no project cannot propose.** There is no board to file into, and
   picking one would be the app choosing a project for a person.
 - **One card per claim, one claim per line.** A retried board read is not a second
-  card; a lens outage is a retry, not a loss.
+  card; a store outage is a retry, not a loss.
 
 ## Limits, deliberately
 
@@ -111,7 +111,7 @@ sentence and its session id.
 The parser is pure (`proposalsOf`, `server/board.test.ts`); the claim table is
 tested against the scratch cache (`server/proposalStore.test.ts`). End to end, a
 scratch gateway is enough — it needs no registration, because the card is written
-through the lens:
+through the store:
 
 ```bash
 # a session in a project, then a turn that answers with a CARD line
