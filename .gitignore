@@ -27,6 +27,10 @@ data/
 # kept, because it is the backlog `$impeccable polish` reads
 .impeccable/live/
 
+# host-specific deploy material: a private vhost, a unit override, a compose file
+# for one machine (docs/private-workflow.md)
+deploy/local/
+
 # the operator's own scrub patterns (see scripts/check-public-scrub.sh)
 scripts/.scrub-leak
 scripts/.scrub-soft
