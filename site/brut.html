@@ -114,6 +114,9 @@
         display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
       }
       .icon-btn:hover { background: var(--hi); }
+      /* The theme button holds the fill while its panel is up: an open state the
+         header shows, not only a gesture a reader has to remember. */
+      .icon-btn[aria-expanded='true'] { background: var(--hi); }
       .icon-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
       /* ── the theme picker: the site's panel, squared ─────────────────────────

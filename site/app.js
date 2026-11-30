@@ -252,10 +252,12 @@ mountFontScale();
 function open() {
   picker.hidden = false;
   button.setAttribute('aria-expanded', 'true');
+  button.title = 'theme — click to hide';
 }
 function close() {
   picker.hidden = true;
   button.setAttribute('aria-expanded', 'false');
+  button.title = 'theme — click to change';
 }
 
 // Two sections, one open at a time: the app's own palettes plus the twenty curated
@@ -291,8 +293,12 @@ for (const [head, which] of [[curatedHead, 'curated'], [shelfHead, 'omarchy']]) 
 }
 setPanel('curated');
 
+// The header's “theme” is the panel's door, and a door opens and closes: clicking
+// it while the panel is up puts the panel away. (Before this, it could only open,
+// so a reader who did not guess that clicking the page closed it had no way out.)
 button.addEventListener('click', () => {
   if (picker.hidden) open();
+  else close();
 });
 
 document.addEventListener('click', (event) => {
