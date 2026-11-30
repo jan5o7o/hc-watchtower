@@ -260,6 +260,9 @@ button, .btn {
   color: var(--color-muted-foreground);
 }
 .icon-btn:hover { background: var(--color-accent); color: var(--color-foreground); }
+/* The theme button is a switch while its panel is up, and says so: the same fill
+   the hover uses, held, so the header names the open state as well as the click. */
+.icon-btn[aria-expanded='true'] { background: var(--color-accent); color: var(--color-foreground); }
 
 /* ── hero ──────────────────────────────────────────────────────────────────── */
 /* The hero is the claim and the proof side by side: the pitch on the left, the
