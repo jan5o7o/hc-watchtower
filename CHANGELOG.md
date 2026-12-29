@@ -7,6 +7,33 @@ Tags are `vX.Y.Z` on `main`, cut from a merge commit, with the release asset bui
 by `scripts/release.sh --build` on a Linux host (the swap uses `renameat2`). `dev`
 is where changes land first; `main` is only ever updated by a promote PR.
 
+## 0.1.2
+
+### Proposal claims keyed on the message
+
+The same `CARD:` line could become a second card once a session closed: a turn
+lives on a terminal, the terminal is gone at settlement, and the session's last
+message was read again under `turn -1` as a fresh claim (measured on prod: every
+settled session read twice). Claims are now keyed on `(session, message, idx)` —
+pi's own id for the assistant message, with `~` marking ids the parser had to
+invent and an FNV-1a text digest as their stable fallback. `migrateProposalKey`
+carries old turn-keyed rows over as `turn:<n>`; the first read after the move
+matches them by turn (open) or by line index (closed), so no card is doubled by
+the deploy.
+
+### Board reads run together, bounded
+
+The board's independent remote reads — settled lookups (`hc get`), transcript
+reads, proposal reads and usage mirroring — were sequential, making a cold
+all-project board cost the sum of every ssh round trip. They now run 8 in
+flight.
+
+### Docs: the store, one service
+
+The READMEs now match 0.1.1's single-process default: the lens is the store
+(`@watchtower/store`, embedded in the gateway), and only a host sharing one
+board runs the standalone store service on `:5281`.
+
 ## 0.1.1
 
 ### The board runs in the gateway's process

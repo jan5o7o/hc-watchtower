@@ -83,21 +83,75 @@ db.run(`
 //
 // Like `queue`, this is meaning this cache owns: the store does not know a
 // sentence was proposed, and hc has never heard of a board. The row is the claim
-// — `(session, turn, index)` is the identity of "the third CARD line of that
-// turn" — and it is written *before* the card is created, so two board reads (or
-// two ticks) cannot both create the same proposal. A creation that then fails
+// — `(session, message, index)` is the identity of "the third CARD line of that
+// message" — and it is written *before* the card is created, so two board reads
+// (or two ticks) cannot both create the same proposal. A creation that then fails
 // deletes the claim, which is what makes a store outage a retry rather than a lost
 // request.
+//
+// The identity used to be the *turn*, and that was the doubled-card bug: a turn
+// lives on a terminal, the terminal is gone once the run settles, and a closed
+// session's last message was then read again under `turn -1` — a claim nobody had
+// made — so the same `CARD:` line became a second card (measured on prod: 30
+// sessions, every one of them read twice, once live and once after it closed).
+// `message` is pi's own id for the assistant message, and it does not move when
+// the terminal goes away. `turn` is still recorded, as provenance only.
 db.run(`
   CREATE TABLE IF NOT EXISTS proposal (
     session_id  TEXT NOT NULL,
-    turn        INTEGER NOT NULL,
+    message     TEXT NOT NULL,
     idx         INTEGER NOT NULL,
+    turn        INTEGER NOT NULL,
     card_id     TEXT,
     created_at  INTEGER NOT NULL,
-    PRIMARY KEY (session_id, turn, idx)
+    PRIMARY KEY (session_id, message, idx)
   )
 `);
+
+/**
+ * Moves a proposal table keyed on the turn onto the message, once.
+ *
+ * The rows are the one thing here a person might want to keep: each is a card
+ * already on the board, and `card_id` is the link back to it. So the old rows are
+ * carried over rather than dropped, with their message written as `turn:<n>` — a
+ * value no pi id can look like (pi's are hex), which is exactly what
+ * `claimProposal` looks for when it guards the first board read after this deploy
+ * against filing a session's last message a second time.
+ */
+function migrateProposalKey(): void {
+  const columns = db.query<{ name: string; pk: number }, []>('PRAGMA table_info(proposal)').all();
+  const key = columns
+    .filter((column) => column.pk > 0)
+    .sort((a, b) => a.pk - b.pk)
+    .map((column) => column.name)
+    .join(',');
+  if (key === 'session_id,message,idx') return; // a fresh cache, or one already moved
+  const names = new Set(columns.map((column) => column.name));
+  db.transaction(() => {
+    db.run(`
+      CREATE TABLE proposal_message_key (
+        session_id  TEXT NOT NULL,
+        message     TEXT NOT NULL,
+        idx         INTEGER NOT NULL,
+        turn        INTEGER NOT NULL,
+        card_id     TEXT,
+        created_at  INTEGER NOT NULL,
+        PRIMARY KEY (session_id, message, idx)
+      )
+    `);
+    // An old row never named its message; the turn is the best it can say.
+    const message = names.has('message') ? `COALESCE(message, 'turn:' || turn)` : `'turn:' || turn`;
+    db.run(`
+      INSERT INTO proposal_message_key (session_id, message, idx, turn, card_id, created_at)
+        SELECT session_id, ${message}, idx, turn, card_id, created_at FROM proposal
+    `);
+    db.run('DROP TABLE proposal');
+    db.run('ALTER TABLE proposal_message_key RENAME TO proposal');
+  })();
+  console.log('[migrate] proposal claims are keyed on the message, not the turn');
+}
+
+migrateProposalKey();
 
 // Every question the custodian has answered, so a person can read back what it
 // said about this project last week.
@@ -738,45 +792,90 @@ export function deleteQueue(cardId: string): void {
 }
 
 /**
- * Claim one proposal from a session's turn — `true` when this caller won it.
+ * One proposal to claim: the session, the message it was written in, and which
+ * line of that message. `turn` is recorded, not used as the identity — the
+ * message id is (`proposalSourceOf` in `server/board.ts` says why).
+ * `sessionClosed` says the read is a closed session's final message, which only
+ * the migration guard below uses.
+ */
+export interface ProposalClaim {
+  sessionId: string;
+  message: string;
+  idx: number;
+  turn: number;
+  sessionClosed?: boolean;
+}
+
+/**
+ * Claim one proposal from a session's message — `true` when this caller won it.
  *
- * The insert *is* the lock: `(session, turn, idx)` is primary, so a second
- * reader of the same transcript gets `false` and creates nothing. `card_id`
+ * The insert *is* the lock: `(session, message, idx)` is primary, so a second
+ * reader of the same transcript — a board read, the tick, the same read a minute
+ * later once the session has closed — gets `false` and creates nothing. `card_id`
  * starts null (the card does not exist yet) and is filled in by
  * `confirmProposal` once the store has it.
+ *
+ * The one exception is the guard at the top, and it exists for exactly one boot: a
+ * claim written before the message was the identity is filed under `turn:<n>` (see
+ * `migrateProposalKey`), so the first read after this release cannot see that the
+ * message it is holding already has its card. Two ways to match it, because the
+ * old row never said which message it read:
+ *   - the same turn — a running session's terminal is still there, so the read
+ *     lands on the turn the old row wrote;
+ *   - the same index on a closed session — its last message is final, so it can
+ *     never propose anything new, and any new claim for it is the same message
+ *     read once more under `turn -1`.
+ * Two steps, in one transaction, because the claim is still a lock rather than a
+ * lookup followed by a hope.
  */
-export function claimProposal(row: { sessionId: string; turn: number; idx: number }): boolean {
-  const result = db.run(
-    `INSERT INTO proposal (session_id, turn, idx, card_id, created_at) VALUES (?, ?, ?, NULL, ?)
-     ON CONFLICT(session_id, turn, idx) DO NOTHING`,
-    [row.sessionId, row.turn, row.idx, Date.now()],
-  );
-  return result.changes > 0;
+export function claimProposal(row: ProposalClaim): boolean {
+  return db.transaction(() => {
+    const filedUnderTurn = db
+      .query<{ one: number }, [string, number, number, number]>(`
+        SELECT 1 AS one FROM proposal
+         WHERE session_id = ? AND message LIKE 'turn:%' AND idx = ?
+           AND (turn = ? OR ? = 1)
+      `)
+      .get(row.sessionId, row.idx, row.turn, row.sessionClosed ? 1 : 0);
+    if (filedUnderTurn) return false;
+    const result = db.run(
+      `INSERT INTO proposal (session_id, message, idx, turn, card_id, created_at) VALUES (?, ?, ?, ?, NULL, ?)
+       ON CONFLICT DO NOTHING`,
+      [row.sessionId, row.message, row.idx, row.turn, Date.now()],
+    );
+    return result.changes > 0;
+  })();
 }
 
 /** Record which card a claimed proposal became. */
-export function confirmProposal(row: { sessionId: string; turn: number; idx: number; cardId: string }): void {
-  db.run('UPDATE proposal SET card_id = ? WHERE session_id = ? AND turn = ? AND idx = ?', [
+export function confirmProposal(row: ProposalClaim & { cardId: string }): void {
+  db.run('UPDATE proposal SET card_id = ? WHERE session_id = ? AND message = ? AND idx = ?', [
     row.cardId,
     row.sessionId,
-    row.turn,
+    row.message,
     row.idx,
   ]);
 }
 
 /** Give a claim back after a failed create, so the next board read retries it. */
-export function releaseProposal(row: { sessionId: string; turn: number; idx: number }): void {
-  db.run('DELETE FROM proposal WHERE session_id = ? AND turn = ? AND idx = ?', [row.sessionId, row.turn, row.idx]);
+export function releaseProposal(row: ProposalClaim): void {
+  db.run('DELETE FROM proposal WHERE session_id = ? AND message = ? AND idx = ?', [
+    row.sessionId,
+    row.message,
+    row.idx,
+  ]);
 }
 
 /** How many cards a session's proposals became — the card sheet's provenance line. */
-export function proposalsBy(sessionId: string): Array<{ turn: number; idx: number; cardId: string | null }> {
+export function proposalsBy(
+  sessionId: string,
+): Array<{ turn: number; message: string; idx: number; cardId: string | null }> {
   return db
-    .query<{ turn: number; idx: number; card_id: string | null }, [string]>(
-      'SELECT turn, idx, card_id FROM proposal WHERE session_id = ? ORDER BY turn DESC, idx ASC',
+    .query<{ turn: number; message: string; idx: number; card_id: string | null }, [string]>(
+      'SELECT turn, message, idx, card_id FROM proposal WHERE session_id = ? ORDER BY created_at DESC, idx ASC',
     )
     .all(sessionId)
-    .map((row) => ({ turn: row.turn, idx: row.idx, cardId: row.card_id }));
+    .map((row) => ({ turn: row.turn, message: row.message, idx: row.idx, cardId: row.card_id }));
 }
 
 /**

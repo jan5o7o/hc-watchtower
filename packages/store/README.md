@@ -1,83 +1,72 @@
-# the lens (watchtower-lens)
+# the store — `packages/store` (`@watchtower/store`)
 
-Durable orchestration for a fleet of machines: **where does this project run,
-what is running right now, and what happens to that work when I close the
-laptop?**
-
-Runs on the gateway's host as the board service, installed once per host by
-[`deploy/lens/`](../../deploy/lens). It pairs with the watchtower
-([`apps/watchtower`](../watchtower) — the Bun gateway and fleet UI), which stays
-the browser of machines and live pi sessions, while this app is the layer that
-knows about *projects*.
+Durable board over a fleet of machines: **which projects exist, which spaces
+they have, which cards are in flight, and what each run cost** — the truth layer
+behind the watchtower gateway. It is the module once called *the lens*
+(`apps/watchtower-lens`); in 0.1.1 it moved to `packages/store` and became
+something the gateway imports.
 
 ```
-        foldable / laptop
-               │  HTTPS
-               ▼
-        the watchtower  (gateway + UI, Bun, your own host)
-               │  read API: projects → workspaces → runs
-               ▼
-      the lens  (watchtower-lens, same host, :5281)
-        ├── registry        truth: project, workspace, run, spend   (SQLite, one writer)
-        ├── device layer    exec over SSH + a pluggable supervisor
-        └── orchestrator    pi-durable tasks: plan → drain → push → provision → start → verify → cutover
-               │  hc run --on …   /   ssh
-               ▼
-     host ── machine-a ── machine-b ── machine-c
+   watchtower gateway  (apps/watchtower, Bun, one process)
+        └── store  in this process by default  (createStore → the store's fetch handler)
+             └── SQLite: projects · spaces · cards · runs · spend
+
+   or, on a host that shares one board across several gateways:
+   watchtower  ──HTTP──►  the store on :5281  (src/main.ts, one service)
 ```
 
-## Status
+## Two shapes, one implementation
 
-Scaffold plus a working herdr-core adapter. Shapes, rules, and the supervisor
-round-trip; **no orchestrator tasks** (the HTTP read surface is in).
+- **Embedded (default).** `src/api.ts` exports `createStore({ dbPath })` → `{ handler, close, dbPath }`:
+  the same `fetch` handler the standalone server passes to `Bun.serve`. No port,
+  no token, no second unit. The gateway loads it at boot and calls it in-process.
+  The database lives under the gateway's `WATCHTOWER_DATA` (`store.sqlite`, or
+  `WATCHTOWER_STORE_DB` when set).
+- **Standalone (opt-in).** `src/main.ts` binds `127.0.0.1:5281` (env:
+  `WATCHTOWER_STORE_HOST`, `WATCHTOWER_STORE_PORT`, `WATCHTOWER_STORE_DB`,
+  `WATCHTOWER_STORE_TOKEN`; a non-loopback host demands a token). Used with
+  `WATCHTOWER_STORE=standalone` on the gateway(s) when several instances there
+  share one board: `deploy/systemd/hc-watchtower-store.service`,
+  `deploy/store/install.sh`.
 
-- `contract.ts` — the wire seam with the watchtower. Vendored on both sides.
-- `schema.sql` — projects, placements, runs, sessions, spend, task events.
-- `src/registry.ts` — the only writer; read views for the gateway.
-- `src/placement.ts` — deterministic, explainable policy ranking.
-- `src/device.ts` — exec (SSH, or local on this machine) + the supervisor
-  contract; transport failures are classified so a sleeping laptop is not
-  mistaken for a broken move.
-- `src/adapters/tmux.ts` — working fallback supervisor.
-- `src/adapters/herdr-core.ts` — preferred supervisor, verified against a live
-  `hc` 0.1.14 core: `run --bg --no-parent` → `get` (real `exit_code` and
-  `reason`) → `read` → `kill`. One core dials the fleet (`--on mini`, address
-  `mini/t7`), so a run is not an SSH hop. See `DESIGN.md` → "Recon results" for
-  the twelve facts it depends on, and D9 for why `not_found` is not proof of
-  loss.
+Old names are read as aliases with a warning so a pre-0.1.1 host is not started
+empty: `WATCHTOWER_LENS_DB` for the database and `lens_id` in `machines.json` for
+`store_id`.
 
-Read [`DESIGN.md`](./DESIGN.md) for the decisions (D1–D9), the degraded-mode
-table, and the open questions.
+## Layout
+
+- `contract.ts` — the wire contract the gateway is written against (version 4).
+- `schema.sql` — projects, spaces, cards, runs, spend, notes (SQLite schema).
+- `src/registry.ts` — the only writer of the database; read views for the gateway.
+- `src/placement.ts` — deterministic, explainable machine ranking.
+- `src/server.ts` — `createApi()`: the routes, without the listener (pure, testable).
+- `src/api.ts` — `createStore()`: the in-process handler the gateway embeds.
+- `src/main.ts` — the standalone entry: env, listener, data dir.
+- `docs/http-api.md` — the HTTP read surface; `DESIGN.md` — the decisions.
+
+Removed in 0.1.1: the device layer and supervisors (`device.ts`,
+`src/adapters/herdr-core.ts`, `tmux.ts`) — imported by nothing, and the reason
+the module once read like an orchestrator. It starts no process and calls no `hc`.
 
 ## Commands
 
 ```sh
 bun install
-bun run check      # typecheck + tests
-bun test           # placement, registry, adapters, HTTP
+bun run check      # typecheck + tests (server tests + store tests)
+bun test           # registry, placement, HTTP, migrations, archive
+bun run start      # standalone store on 127.0.0.1:5281 (opt-in shape only)
 
 hc machine ls      # which machines the core can reach; a target needs `hc machine add`
-hc ls              # live terminals, ours carry a `watchtower-lens=<run>` label
 ```
 
 ## The rules that matter
 
-1. **Truth is not a cache.** The watchtower's DB is a cache of herdr-core and
-   says so. A project cannot live there.
-2. **One writer per database.** The gateway reads over the API, never by opening
-   the file.
-3. **No hc dependency in the logic.** `Device` has `exec` and a pluggable
-   `supervisor`; durability never branches on an hc address.
-4. **Every project has a repo**, so a move is a rebuild, and devices are cattle.
-5. **A move is durable phases**, and replay is not idempotence: check-then-act,
-   and store handles, not pids.
-
-## Next
-
-1. The write surface: `POST /runs` and `POST /workspaces` behind `contract.ts`.
-   The read surface (`/health`, `/projects`, `/runs`) has shipped; starting work
-   is still the durable move task's job, not a route handler's.
-2. Land pi-durable: registry becomes the state a task reads and writes, and the
-   move becomes the first real task.
-3. Subscribe to `hc events.subscribe` per machine instead of polling `get` per
-   run, once the fleet view wants live run state.
+1. **Truth is not a cache.** The gateway's own `watchtower.sqlite` is a cache of
+   herdr-core and says so. Projects, spaces, cards and runs live in the store's
+   database only.
+2. **One writer per database.** Embedded, the gateway's process is the writer; in
+   standalone mode every gateway reads over HTTP and never opens the file.
+3. **One board per gateway by default.** Two writers on one SQLite file is two
+   archive sweeps and bugs that look like corruption; an embedded gateway refuses
+   to boot when something already answers on `:5281` (unless
+   `WATCHTOWER_STORE=standalone` or `WATCHTOWER_STORE_OWN=1`).

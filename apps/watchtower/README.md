@@ -7,11 +7,13 @@ terminal.
 
 This is the app half of the `hc-watchtower` monorepo: the Bun gateway in
 `server/` and the TanStack Start SPA in `src/`. It is built for **`hc` and `pi`
-only** and detects nothing else. The other half it needs is **the lens**
-(`apps/watchtower-lens` in this monorepo, on `:5281`), which owns projects,
-workspaces, cards and runs. See the [root README](../../README.md) for the
-two-process shape, the layout and the quick start; this file is the app's own
-manual.
+only** and detects nothing else. Its board is **the store** (`packages/store`,
+`@watchtower/store`), which owns projects, spaces, cards and runs — embedded in
+this process by default, with no port and no second service. A host that shares
+one board across several gateways can run the store as its own service on
+`:5281` (`WATCHTOWER_STORE=standalone`). See the [root README](../../README.md)
+for the one-process shape, the layout and the quick start; this file is the
+app's own manual.
 
 **Self-hosted:** nothing here is a hosted service — `deploy/` has the templates
 and [`dev/fleet/`](../../dev/fleet) runs a clean install in containers ·
@@ -88,7 +90,8 @@ server/fleet/hc.ts       the hc source: runHc · pi resolution · the events str
 server/fleet/            snapshot (cache + reconcile) · live (machines → terminals)
 server/sessions/         lifecycle (create/adopt/resume/close/discover) · transcript · models
 server/board.ts  queue.ts  the card-run derivation and the checkout queue (pure)
-../../packages/contract/ the lens's shapes (types only — `import type` from the gateway)
+../../packages/contract/ the store's shapes (types only — `import type` from the gateway)
+../../packages/store/    the board itself — embedded by default, standalone on :5281 when asked
 ```
 
 ### One core owns the fleet — no per-machine sockets
@@ -101,12 +104,13 @@ response to one is that single re-read — never a merge.
 
 ### The contract is code now
 
-`packages/contract/src/contract.ts` is the lens's own contract, version 4, in one
+`packages/contract/src/contract.ts` is the store's own contract, version 4, in one
 place. The gateway imports it with `import type` **only**, so the release tarball
-stays flat and has no workspace dependency at runtime. Boot makes one
-`GET ${WATCHTOWER_LENS_URL}/health`, logs `lens contract <n>` and warns loudly
-when the number disagrees with the copy in `server/main.ts`. A card read that gets
-a shape this gateway cannot understand answers
+stays flat and has no workspace dependency at runtime. Embedded, there is nothing
+to compare: one process, one build. With `WATCHTOWER_STORE=standalone`, boot makes
+one `GET ${WATCHTOWER_STORE_URL}/health`, logs `store contract <n>` and warns
+loudly when the number disagrees with the copy in `server/main.ts`. A card read
+that gets a shape this gateway cannot understand answers
 `502 {error:'contract_mismatch', expected, got}` rather than parsing junk.
 
 ### The transcript is the stream
@@ -157,7 +161,7 @@ All under Basic auth when it is on. Everything is JSON.
 | `POST` | `/api/tasks/:id/queue` | `{machineId, cwd}` — start this card when that checkout is free; the new row appends to that checkout's line |
 | `PATCH` | `/api/tasks/:id/queue` | `{index}` — move this card to that rank in its own checkout's line (1 is the head) and answer `{index, order}`; `404` when the card has no queue row. A person's act, like `start` and `done` |
 | `DELETE` | `/api/tasks/:id/queue` | take the request back |
-| `GET`/`POST`/`PATCH`/`DELETE` | `/api/tasks*`, `/api/projects*` | forwarded verbatim to the lens, which owns cards and projects. `DELETE /api/tasks/:id` removes a card; the lens refuses one in `doing` with `409 task_active` |
+| `GET`/`POST`/`PATCH`/`DELETE` | `/api/tasks*`, `/api/projects*` | the store's routes — called in-process when embedded, forwarded verbatim to `WATCHTOWER_STORE_URL` in standalone mode; the store owns cards and projects. `DELETE /api/tasks/:id` removes a card; it refuses one in `doing` with `409 task_active` |
 | `POST` | `/api/sessions/reconcile` | re-read the machines and settle sessions whose panes are gone |
 | `WS` | `/ws` | fleet invalidation (`fleet-changed`); `ping` → `pong` |
 
@@ -171,7 +175,7 @@ The UI branches on these rather than showing an empty panel:
 | `log_gone` | it had a log and the file is no longer there |
 | `log_unavailable` | the machine or file could not be read |
 | `no_path` | no transcript was found in pi's session directory for this pane |
-| `contract_mismatch` | the lens answered a card shape this gateway does not know (`expected`/`got`) |
+| `contract_mismatch` | the store answered a card shape this gateway does not know (`expected`/`got`) |
 
 ---
 
@@ -216,7 +220,7 @@ Those two are `*.check.ts`, not `*.test.ts`, because a module-scope
 green after one file. Individual scripts: `test:board`, `test:queue`, `test:audit`,
 `test:chat`, `test:live`, `test:files`, `test:place` and `test:dirs` are the
 individual ones. Every script loads
-`tests/preload.ts`, which points `WATCHTOWER_DATA` **and** `WATCHTOWER_LENS_DB`
+`tests/preload.ts`, which points `WATCHTOWER_DATA` **and** `WATCHTOWER_STORE_DB`
 (the board database) at `~/.cache/watchtower-tests` — so a test run can never write
 the live cache or the real board. Do the same for an ad-hoc `bun -e`: importing
 `server/db.ts` opens the real path otherwise, and that accident has happened.
@@ -288,12 +292,14 @@ needs no restart; a `server/**` change does.
 |---|---|
 | Deploy templates | [`../../deploy`](../../deploy) — systemd units, an nginx vhost, the lens installer, `machines.example.json` |
 | Checkout shape | a clone with `bun install` + `bun run build` in place |
-| Release shape | a flat tarball: `server/ dist/ package.json`, no git, no `node_modules` |
+| Release shape | a flat tarball: `server/ dist/ store/ package.json` plus a one-path `tsconfig.json`, no git, no `node_modules` |
 | Reverse proxy | nginx per instance; websockets need `proxy_buffering off` and a long `proxy_read_timeout` or the event stream clumps and dies at 60 s |
 
 Two instances on one host means two separate `WATCHTOWER_DATA` dirs. They share
-the `hc` core and **one lens** on `:5281`
-deliberately: a terminal started from one is a real terminal the others see, and
-a card written in one is a real card — which is why a second instance is not a
-sandbox. Name them so the header says which one you are looking at:
-`WATCHTOWER_INSTANCE=stage` / `prod` / `worktree:<branch>`.
+the `hc` core. Each embeds its own board by default; a host that wants one board
+across them runs the store as one service on `:5281`
+(`deploy/systemd/hc-watchtower-store.service`) and sets `WATCHTOWER_STORE=standalone`
+on every gateway — then a card written in one is a real card the others see,
+which is why a second instance on the shared store is not a sandbox. Name them so
+the header says which one you are looking at: `WATCHTOWER_INSTANCE=stage` / `prod`
+/ `worktree:<branch>`.
