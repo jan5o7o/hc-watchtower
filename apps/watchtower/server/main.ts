@@ -118,12 +118,12 @@ import {
   deriveRun,
   handoffMoves,
   handoffOf,
-  proposalsOf,
+  proposalSourceOf,
   stalledRun,
   type CardRun,
   type DeleteVerdict,
   type Handoff,
-  type Proposal,
+  type ProposalSource,
 } from './board';
 // The store's contract (plan W3). Types only, deliberately: the gateway ships as a
 // flat tarball with no `node_modules`, so a runtime import of a workspace package
@@ -155,6 +155,30 @@ type SessionSocket = import('bun').ServerWebSocket<{ kind?: never }>;
 /** Clamp a number into a range, for sizes that come from a URL. */
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/**
+ * Runs `fn` over every item with at most `limit` in flight, and resolves when
+ * all have finished.
+ *
+ * For the board's join: each card's `hc get`/transcript read is an independent
+ * round trip (an ssh one on a remote terminal), and doing them one after another
+ * made a cold read cost the sum of every round trip instead of the slowest few.
+ * The cap is what keeps that from turning into an unbounded herd of ssh sessions
+ * on a shared core when a board has a hundred settled cards.
+ */
+async function forEachLimit<T>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (let index = next++; index < items.length; index = next++) {
+      await fn(items[index]!, index);
+    }
+  });
+  await Promise.all(workers);
 }
 const clients = new Set<SessionSocket>();
 
@@ -553,12 +577,19 @@ async function patchCard(id: string, patch: Record<string, unknown>): Promise<vo
  * session row and no ssh to answer what it cost.
  */
 async function applyUsage(cards: BoardCard[]): Promise<void> {
-  for (const card of cards) {
-    if (!card.sessionId || card.usage || card.run.state !== 'finished') continue;
+  // `sessionUsage` can be an `hc file read` (an ssh round trip on a remote
+  // machine) for a finished card whose cost was never recorded — the state a
+  // card archived before this feature existed is in. One card at a time made a
+  // board holding many such cards stall; they are independent, so they go
+  // together. The PATCHes are per-card and `usage` is the card's own field, so
+  // nothing here races a sibling.
+  const USAGE_CONCURRENCY = 8;
+  await forEachLimit(cards, USAGE_CONCURRENCY, async (card) => {
+    if (!card.sessionId || card.usage || card.run.state !== 'finished') return;
     const triedAt = usageMirrored.get(card.id) ?? 0;
-    if (Date.now() - triedAt < USAGE_MIRROR_RETRY_MS) continue;
+    if (Date.now() - triedAt < USAGE_MIRROR_RETRY_MS) return;
     const usage = await sessionUsage(card.sessionId, { turn: card.run.turn });
-    if (!usage) continue;
+    if (!usage) return;
     usageMirrored.set(card.id, Date.now());
     try {
       await patchCard(card.id, { usage });
@@ -570,7 +601,7 @@ async function applyUsage(cards: BoardCard[]): Promise<void> {
         `  card ${card.id}: could not record its run's cost: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-  }
+  });
 }
 
 /** Cards whose cost this process has already tried to record, and when. */
@@ -691,8 +722,16 @@ async function boardFor(projectId?: string): Promise<BoardCard[]> {
     }
   }
 
-  const out: BoardCard[] = [];
-  for (const card of cards) {
+  // The join is cheap; the two questions after it are not. `settledFor` is an
+  // `hc get` per settled card and `handoffFor` a transcript read per finished
+  // one, and on a remote terminal each is an ssh round trip of a third of a
+  // second. Asking them one card at a time made a cold all-project read (21
+  // settled cards on the live fleet) cost seconds — and because the page polls
+  // the whole board every 15 s, just as `SETTLED_TTL_MS` expires, every poll paid
+  // it. The cards are independent, so they go together, a bounded few at a time.
+  const SETTLED_CONCURRENCY = 8;
+  const out: BoardCard[] = new Array(cards.length);
+  await forEachLimit(cards, SETTLED_CONCURRENCY, async (card, index) => {
     const session = card.sessionId ? sessions.get(card.sessionId) : null;
     const key = session?.pane_id ? `${session.machine_id}/${session.pane_id}` : null;
     // When this gateway has no session row (a run started by another instance),
@@ -729,8 +768,8 @@ async function boardFor(projectId?: string): Promise<BoardCard[]> {
       // Only a settled run can have a claim: a working one has not said anything last.
       if (card.sessionId && run.state === 'finished') run.handoff = await handoffFor(card.sessionId, run.turn);
     }
-    out.push({ ...card, run, queue: null });
-  }
+    out[index] = { ...card, run, queue: null };
+  });
 
   // Before the queue, deliberately: the hand-off is what frees a checkout on its
   // own (`doing → review` needs no person), so a card that just claimed review
@@ -956,8 +995,10 @@ async function applyHandoffs(cards: BoardCard[]): Promise<void> {
  * The same shape as the hand-off cache and for the same reason: reading a
  * transcript is an `hc file read` (an ssh round trip on a remote machine), so the
  * board poll pays for it, not the agent. Keyed by session *and turn* — a new turn
- * is a new chance to propose — and a closed session's last turn is final, so that
- * key is read once per process rather than on a timer.
+ * is a new chance to read — and a closed session's last turn is final, so that
+ * key is read once per process rather than on a timer. This is an optimisation
+ * only: the claim (`claimProposal`) is what makes a second card impossible, and
+ * it is keyed on the message rather than this cache's key.
  */
 const PROPOSAL_TTL_MS = 15_000;
 const PROPOSAL_CLOSED_FRESH_MS = 10 * 60_000;
@@ -980,46 +1021,66 @@ async function applyProposals(
   terminals: Map<string, { agent: FleetAgent }>,
   projectId?: string,
 ): Promise<void> {
-  for (const session of sessions.values()) {
+  // Every candidate below costs a transcript read, which on a remote session is
+  // an `hc file read` over ssh. The live fleet carries well over a hundred
+  // sessions (149 on the day this was measured), and reading them one at a time
+  // made a cold all-project board read cost the *sum* of every round trip — the
+  // other half of the multi-second stalls `boardFor` had. They are independent
+  // reads, so they go together, bounded like the settled lookups there.
+  const PROPOSAL_CONCURRENCY = 8;
+  const candidates = [...sessions.values()];
+  await forEachLimit(candidates, PROPOSAL_CONCURRENCY, async (session) => {
     const project = session.project_id;
-    if (!project) continue;
-    if (projectId && project !== projectId) continue;
+    if (!project) return;
+    if (projectId && project !== projectId) return;
     // A shell has no transcript, and no model to have read the rules.
-    if (session.kind === 'terminal') continue;
-    if (session.state !== 'running' && session.state !== 'closed') continue;
+    if (session.kind === 'terminal') return;
+    if (session.state !== 'running' && session.state !== 'closed') return;
     // A closed session is read once, while it is recent: its last turn is final,
     // and its proposal is worth catching even if the person closed the chat
     // before the board looked.
     if (session.state === 'closed' && Date.now() - (session.last_seen ?? 0) > PROPOSAL_CLOSED_FRESH_MS) {
-      continue;
+      return;
     }
     const entry = session.pane_id ? terminals.get(`${session.machine_id}/${session.pane_id}`) : undefined;
-    // No terminal means no turn counter; a closed session's last turn is `-1` so
-    // its claims are distinct from any live turn's.
+    // hc's turn counter, recorded on the claim as provenance. It is *not* the
+    // identity of a proposal: once the run settles the terminal (and its counter)
+    // is gone, so a closed session reads at `-1` — the same message under a
+    // different number. `proposalSourceOf` supplies the message id instead.
     const turn = entry?.agent.turn ?? -1;
     // Nothing has been said yet: there is no final message to read, and reading
     // would discover a transcript pi has not written.
-    if (session.state === 'running' && turn <= 0) continue;
+    if (session.state === 'running' && turn <= 0) return;
 
     const key = `${session.id}:${turn}`;
     const last = proposalSeen.get(key);
     const ttl = session.state === 'running' ? PROPOSAL_TTL_MS : Number.POSITIVE_INFINITY;
-    if (last !== undefined && Date.now() - last < ttl) continue;
+    if (last !== undefined && Date.now() - last < ttl) return;
     proposalSeen.set(key, Date.now());
 
-    let proposals: Proposal[] = [];
+    let source: ProposalSource | null = null;
     try {
       const read = await transcriptFor(session.id, 20);
-      if (!read.ok) continue;
-      proposals = proposalsOf(read.items);
+      if (!read.ok) return;
+      source = proposalSourceOf(read.items);
     } catch {
-      continue; // a transcript that cannot be read is not a proposal
+      return; // a transcript that cannot be read is not a proposal
     }
+    if (!source) return;
 
-    for (const [idx, proposal] of proposals.entries()) {
-      const claim = { sessionId: session.id, turn, idx };
+    for (const [idx, proposal] of source.proposals.entries()) {
       // The claim is the lock: two board reads (or a read and the tick) cannot
-      // both create the same card.
+      // both create the same card. It is keyed on the *message*, not the turn, so
+      // the closed session's re-read of the same message finds its own claim.
+      const claim = {
+        sessionId: session.id,
+        turn,
+        message: source.id,
+        idx,
+        // A closed session's last message is final: the migration guard matches
+        // an old claim on its line, because the turn it was read at then is gone.
+        sessionClosed: session.state === 'closed',
+      };
       if (!claimProposal(claim)) continue;
       try {
         const res = await storeFetch(`/tasks`, {
@@ -1056,7 +1117,7 @@ async function applyProposals(
         break;
       }
     }
-  }
+  });
 }
 
 /**

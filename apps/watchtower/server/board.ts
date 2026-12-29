@@ -210,18 +210,52 @@ export interface Proposal {
 const CARD_SENTINEL = /^[\s>*_#`-]*CARD:\s*(.+)$/i;
 const FENCE = /```[\s\S]*?```/g;
 
-export function proposalsOf(items: ReadonlyArray<{ kind: string; text: string }>): Proposal[] {
-  let last: string | null = null;
+/**
+ * One message's worth of proposals: the cards it asks for, and the message's own
+ * identity.
+ *
+ * The identity is what a claim is keyed on (`claimProposal` in `server/db.ts`),
+ * and it has to be the message rather than hc's turn. A turn is a counter on a
+ * terminal, and a terminal is gone the moment the run settles — so a card read at
+ * `turn 3` while the session ran was read again at `turn -1` once it closed, and
+ * the same `CARD:` line became a second, identical card. pi gives every entry an
+ * id that does not change while the file only grows, so the same message is the
+ * same proposal no matter when, or by which process, it is read. The parser marks
+ * the ids it had to invent with `~`; one of those falls back to a digest of the
+ * text, which is just as stable and never borrows another message's claim.
+ */
+export interface ProposalSource {
+  /** The assistant message, as `pi` wrote it — or `text:<digest>` when it had no id. */
+  id: string;
+  proposals: Proposal[];
+}
+
+/** `proposalsOf`'s input: a transcript item, whose `id` the parser fills in. */
+export type ProposalItem = { kind: string; text: string; id?: string };
+
+export function proposalSourceOf(items: ReadonlyArray<ProposalItem>): ProposalSource | null {
+  let last: ProposalItem | null = null;
   for (let index = items.length - 1; index >= 0; index -= 1) {
     const item = items[index]!;
     if (item.kind !== 'assistant') continue;
-    last = item.text;
+    last = item;
     break;
   }
-  if (last === null) return [];
+  if (last === null) return null;
 
+  // A `~` id is the parser's own counter, not pi's: it can name a different
+  // message two reads later, so it is not an identity. The text is.
+  const stable = last.id && !last.id.startsWith('~');
+  return { id: stable ? last.id! : `text:${digest(last.text)}`, proposals: cardsIn(last.text) };
+}
+
+export function proposalsOf(items: ReadonlyArray<ProposalItem>): Proposal[] {
+  return proposalSourceOf(items)?.proposals ?? [];
+}
+
+function cardsIn(text: string): Proposal[] {
   const proposals: Proposal[] = [];
-  for (const line of last.replace(FENCE, '').split('\n')) {
+  for (const line of text.replace(FENCE, '').split('\n')) {
     if (proposals.length >= PROPOSAL_CAP) break;
     const match = CARD_SENTINEL.exec(line);
     if (!match) continue;
@@ -239,6 +273,22 @@ export function proposalsOf(items: ReadonlyArray<{ kind: string; text: string }>
     });
   }
   return proposals;
+}
+
+/**
+ * A short, stable, pure key for a message the parser could not name.
+ *
+ * FNV-1a, 32 bits: one number per text, the same number in every process and
+ * every release. It is not a security hash and does not need to be — a collision
+ * would only mean two messages nobody numbered were read as one.
+ */
+function digest(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
 }
 
 /**
