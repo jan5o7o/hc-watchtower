@@ -164,7 +164,10 @@ export function parseTranscript(jsonl: string): { items: TranscriptItem[]; meta:
       if (text.trim()) {
         items.push({
           kind: 'other',
-          id: `custom-${counter++}`,
+          // A `~` id says "the parser made this up": `proposalSourceOf` in
+          // `server/board.ts` refuses one as an identity, because the counter can
+          // name a different message two reads later.
+          id: `~custom-${counter++}`,
           label: typeof entry.customType === 'string' ? entry.customType : 'custom',
           text: cap(text, RESULT_CAP).text,
           at,
@@ -177,7 +180,7 @@ export function parseTranscript(jsonl: string): { items: TranscriptItem[]; meta:
     const message = entry.message as Record<string, unknown> | undefined;
     if (!message) continue;
     const role = message.role;
-    const id = typeof entry.id === 'string' ? entry.id : `e${counter++}`;
+    const id = typeof entry.id === 'string' ? entry.id : `~e${counter++}`;
 
     if (role === 'user') {
       flush();

@@ -7,6 +7,7 @@ import {
   handoffOf,
   needsPerson,
   proposalsOf,
+  proposalSourceOf,
   PROPOSAL_CAP,
   type CardRun,
   type RunCard,
@@ -173,6 +174,50 @@ describe('proposalsOf — the cards an agent asked for', () => {
     expect(proposal!.title).toHaveLength(200);
     expect(proposal!.brief.length).toBeLessThanOrEqual(8_000);
     expect(proposal!.acceptance!.length).toBeLessThanOrEqual(400);
+  });
+});
+
+describe('proposalSourceOf — which message asked, so a card is filed once', () => {
+  test('the claim is the assistant message, not the turn', () => {
+    const items = [
+      { kind: 'user', id: 'aaaaaaaa', text: 'fix the board' },
+      { kind: 'assistant', id: 'b1c2d3e4', text: 'CARD: one :: here :: bun test' },
+    ];
+    expect(proposalSourceOf(items)).toEqual({
+      id: 'b1c2d3e4',
+      proposals: [{ title: 'one', brief: 'here', acceptance: 'bun test' }],
+    });
+  });
+
+  test('the same message has the same identity however often it is read', () => {
+    // Two shapes of the same reply: the parser merges each content part into the
+    // message it belongs to, so a reply that grew by a part keeps this id. A
+    // turn counter would have moved; the identity of the card does not.
+    const growing = [
+      { kind: 'user', id: 'aaaaaaaa', text: 'go' },
+      { kind: 'assistant', id: 'b1c2d3e4', text: 'CARD: one' },
+    ];
+    const grown = [
+      { kind: 'user', id: 'aaaaaaaa', text: 'go' },
+      { kind: 'assistant', id: 'b1c2d3e4', text: 'CARD: one\nand the rest of the reply' },
+    ];
+    expect(proposalSourceOf(growing)?.id).toBe('b1c2d3e4');
+    expect(proposalSourceOf(grown)?.id).toBe(proposalSourceOf(growing)?.id);
+  });
+
+  test("an id the parser invented is not an identity, and the text is", () => {
+    const invented = { kind: 'assistant', id: '~e12', text: 'CARD: one' };
+    const again = proposalSourceOf([invented]);
+    const same = proposalSourceOf([{ ...invented }]);
+    expect(again?.id.startsWith('text:')).toBe(true);
+    expect(same?.id).toBe(again?.id);
+    // A different message is a different identity, never the same claim.
+    expect(proposalSourceOf([{ ...invented, text: 'CARD: two' }])?.id).not.toBe(again?.id);
+  });
+
+  test('an empty transcript, or one with no assistant reply, has no source', () => {
+    expect(proposalSourceOf([])).toBeNull();
+    expect(proposalSourceOf([{ kind: 'user', id: 'aaaaaaaa', text: 'CARD: from the brief' }])).toBeNull();
   });
 });
 
